@@ -90,7 +90,16 @@ export function status(d, b) {
       : "草稿";
 }
 export function saveBrief(d, next) {
+  const before = brief(d);
+  if (
+    before.product !== next.product &&
+    before.asset === next.asset &&
+    ((next.asset === "guava" && !/芭乐|番石榴/.test(next.product)) ||
+      (next.asset === "tea" && !/柠檬|香柠|青柠/.test(next.product)))
+  )
+    next = { ...next, asset: "duck" };
   let lab = { ...d.lab, brief: next, tracking: true };
+  if (before.product !== next.product) delete lab.recipe;
   const boards = d.boards.map((b) => {
     if (!b.linked) return b;
     let changed = false;
@@ -214,7 +223,7 @@ export const themes = [
   ],
 ];
 export const letter = (i) => "ABCDE"[i];
-export function directions(f, extra = []) {
+export function directions(f, extra = [], wild) {
   const fruit =
     f.product
       .match(/粉?芭乐|龙井|柠檬|荔枝|杨梅|葡萄|芒果|桃|西瓜|椰子|草莓/)?.[0]
@@ -256,6 +265,39 @@ export function directions(f, extra = []) {
         }
         mood = ["brand", "splash", "duck", "coast", "studio"][i];
       }
+      // Keep four familiar routes. Use the fifth slot for a counterproposal.
+      if (wild?.index === i && Object.keys(wild.profile).length) {
+        const quiet =
+          wild.profile.minimalism < 50 ||
+          wild.profile.chroma > 50 ||
+          wild.profile.energy > 50;
+        if (quiet) {
+          name = "一杯之间";
+          tone = "探索 · 极简静物";
+          insight = "撤去装饰和道具，试试用留白和一束侧光衬托杯型。";
+          bg = "#e7eee6";
+          ink = "#223729";
+          scene = "studio";
+          font = "serif";
+          pop = "#aac4af";
+          pack = "低饱和杯套，只在一角保留小字。";
+          social = "让杯身独处于留白中，静止三秒再推近。";
+        } else {
+          name = "今天的切面";
+          tone = "探索 · 剪纸构成";
+          insight = "试试几何切面代替惯用的实景，用明暗反差把视线带到杯身。";
+          bg = "#162d3c";
+          ink = "#fbf4d0";
+          pop = "#bd572d";
+          scene = "";
+          font = "heavy";
+          pack = "几何纸片拼接，让开字标和接口。";
+          social = "让色块逐层移开，最后露出完整产品。";
+        }
+        claim = "见面，喝一杯";
+        cost = "中 · 构图与打样";
+        mood = "brand";
+      }
       return {
         name,
         tone,
@@ -270,6 +312,13 @@ export function directions(f, extra = []) {
         ink,
         pop,
         mood,
+        treatment:
+          wild && i !== wild.index
+            ? {
+                air: Math.sign((wild.profile.minimalism ?? 50) - 50),
+                type: Math.sign((wild.profile.type ?? 50) - 50),
+              }
+            : undefined,
         ...extra[i],
       };
     },
@@ -334,8 +383,12 @@ export function concept(f, dirs, mix = [0, 0, 0], refColor) {
       role: "product",
       fit: "contain",
       y: big ? 0.634 : 0.625,
-      w: big ? 1.18 : 0.86,
-      h: big ? 0.832 : 0.637,
+      w: ph.tone.startsWith("探索 · 极简")
+        ? 0.61
+        : (big ? 1.18 : 0.86) * (1 - (ph.treatment?.air || 0) * 0.1),
+      h: ph.tone.startsWith("探索 · 极简")
+        ? 0.48
+        : (big ? 0.832 : 0.637) * (1 - (ph.treatment?.air || 0) * 0.1),
       rotation: big ? -17 : a === 2 ? 10 : 0,
       locked: true,
       name: "产品原图 · 锁定",
@@ -360,7 +413,7 @@ export function concept(f, dirs, mix = [0, 0, 0], refColor) {
       b === 3 ? 0.42 : 0.5,
       0.148,
       b === 3 ? 0.735 : 0.905,
-      b === 2 ? 0.114 : 0.096,
+      (b === 2 ? 0.114 : 0.096) * (1 + (layout.treatment?.type || 0) * 0.12),
       font,
       ink,
       "title",
@@ -397,7 +450,13 @@ export function concept(f, dirs, mix = [0, 0, 0], refColor) {
       bg,
     ),
     linked: true,
-    concept: { ...story, photography: ph.tone, layout: layout.tone },
+    concept: Object.fromEntries(
+      Object.entries({
+        ...story,
+        photography: ph.tone,
+        layout: layout.tone,
+      }).filter(([k]) => k !== "treatment"),
+    ),
     accent: ph.pop,
   };
 }

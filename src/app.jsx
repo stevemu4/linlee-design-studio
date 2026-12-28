@@ -1,3 +1,5 @@
+import { Navigator, Darkroom, reviewTarget } from "./Atelier.jsx";
+import { Columns2 } from "lucide-react";
 import { useProofs, DraftList } from "./useProofs.jsx";
 import { rememberUse, confirmReview } from "./private.mjs";
 import { showcase } from "./demo.mjs";
@@ -115,6 +117,7 @@ function Studio({ initial, list }) {
     [side, setSide] = useState(window.innerWidth > 860),
     [tab, setTab] = useState("chat"),
     [tool, setTool] = useState("select");
+  const [nav, setNav] = useState(window.innerWidth >= 1190);
   const [hubPage, setHubPage] = useState("director");
   const [, refreshMemory] = useState(0);
   const demo =
@@ -184,18 +187,24 @@ function Studio({ initial, list }) {
     content({ board, kind });
     display("taste");
   }
+  function visit(page, board) {
+    if (board) select(board.id);
+    setHubPage(page);
+    display("hub");
+  }
   function setup() {
     if (busy || mask) return;
     if (mode !== "director") setMode("director");
     display("setup");
   }
-  function studioBrief(text, board, label, excluded) {
+  function studioBrief(text, board, label, excluded, explore = false) {
     if (busy || mask) return;
     select();
     attachRef(null);
     setDraft(text.slice(0, 4000));
     options({
       direction: { board, label },
+      explore,
       excluded,
       useSource: false,
       typeset: true,
@@ -212,7 +221,7 @@ function Studio({ initial, list }) {
       display("hub");
     } else close();
   }
-  const reuse = (text, board) => {
+  const reuse = (text, board, once = false) => {
     if (busy || mask) return;
     attachRef(null);
     select(board?.id);
@@ -222,7 +231,7 @@ function Studio({ initial, list }) {
     setTab("chat");
     error("");
     if (board) {
-      options({ useSource: true, typeset: false });
+      options({ useSource: true, typeset: false, once });
       display("setup");
     } else close();
   };
@@ -783,9 +792,10 @@ function Studio({ initial, list }) {
       if (out.record)
         out.record.boardId = out.newBoards?.[0]?.id || out.board?.id;
       const conversation = [
-        { user: true, text, attach: used?.id },
+        { user: true, text, attach: used?.id, once: choices?.once },
         {
           text: out.reply,
+          once: choices?.once,
           record: out.record,
           refs: out.newBoards?.map((v) => v.id),
         },
@@ -863,12 +873,20 @@ function Studio({ initial, list }) {
   }
   // AppKit and browser shortcuts share the same eligibility checks.
   const available = () => {
+    const modes =
+      modal || busy || connecting || mask
+        ? {}
+        : {
+            compare: doc.boards.length ? () => show("compare") : null,
+            tastes: () => profile(b || null),
+          };
     if (
       document.activeElement?.closest(
         "input:not([type=checkbox],[type=radio],[type=file]),textarea,[contenteditable=true]",
       )
     )
       return {
+        ...modes,
         undo: () => document.execCommand("undo"),
         redo: () => document.execCommand("redo"),
       };
@@ -894,6 +912,7 @@ function Studio({ initial, list }) {
         show("hub");
       },
       hub: () => show("hub"),
+      ...modes,
       side: () => setSide(!side),
       newProject: () => jump(project(false)),
       projects: () => show("projects"),
@@ -958,6 +977,9 @@ function Studio({ initial, list }) {
       if (cmd || k === "0") {
         const name = {
           0: "fit",
+          1: "hub",
+          2: "compare",
+          3: "tastes",
           "-": "zoomOut",
           "=": "zoomIn",
           "+": "zoomIn",
@@ -1137,6 +1159,15 @@ function Studio({ initial, list }) {
           </button>
         )}
         <button
+          className="reviewOpen"
+          aria-label="对比审稿"
+          title="对比审稿"
+          disabled={!doc.boards.length || !!busy || !!mask}
+          onClick={() => show("compare")}
+        >
+          <Columns2 size={16} /> <span>审稿</span>
+        </button>
+        <button
           className="hubOpen"
           disabled={!!busy || !!mask}
           onClick={() => show("hub")}
@@ -1176,6 +1207,19 @@ function Studio({ initial, list }) {
         onFocusCapture={rememberFocus}
         onPointerDownCapture={rememberFocus}
       >
+        <Navigator
+          doc={doc}
+          sel={sel}
+          board={b}
+          focus={focus}
+          ins={ins}
+          hub={visit}
+          taste={profile}
+          show={show}
+          open={nav}
+          toggle={() => setNav(!nav)}
+          disabled={!!busy || !!mask}
+        />
         <Workspace
           ref={view}
           {...{
@@ -1368,10 +1412,53 @@ function Studio({ initial, list }) {
           </div>
         </Modal>
       )}
+      {modal === "compare" && doc.boards.length > 0 && (
+        <Darkroom
+          doc={doc}
+          board={reviewTarget(doc, b)}
+          close={close}
+          commit={commit}
+          toast={toast}
+          store={(board) => visit("store", board)}
+          revise={(board, notes) => {
+            const prompt =
+              "根据当前画板修订，保持其余细节不变。\n" +
+              notes
+                .map((n) => {
+                  const point = n.point || n.rect;
+                  return (
+                    (point
+                      ? "左起" +
+                        Math.round(point[0] * 100) +
+                        "%、上起" +
+                        Math.round(point[1] * 100) +
+                        "%　"
+                      : "") + n.text
+                  );
+                })
+                .join("\n");
+            if (prompt.length > 4000 || isKey(prompt))
+              return toast("请先精简批注并移除敏感内容。");
+            reuse(prompt, board);
+          }}
+        />
+      )}
       {modal === "taste" && (
         <TasteModal
           doc={doc}
           target={dialog}
+          revise={(board, text, intent) => {
+            if (busy || mask) return toast("请先完成当前任务");
+            if (isKey(text)) return toast("请移除疑似密钥");
+            resume.current = "";
+            reuse(
+              (intent === "这张没做好"
+                ? "首稿没有做到以下要求，请修正，保持原审美方向。"
+                : "仅本次调整，不改长期偏好。") + text.trim(),
+              board,
+              true,
+            );
+          }}
           close={close}
           toast={toast}
           notify={() => refreshMemory((n) => n + 1)}

@@ -1,5 +1,6 @@
 import { uid } from "./scene.mjs";
 
+import { axes, contradicts } from "./calibration.mjs";
 // Feedback is always explicit. Only the user's own choices enter the local profile.
 export const signals = ["喜欢", "避免", "规范", "禁忌"];
 export const facets = [
@@ -42,13 +43,17 @@ const dataThumbnail = (src) =>
     ? src
     : "";
 
-export function entry(raw) {
+export function entry(raw, withPrevious = true) {
   if (!raw || typeof raw !== "object" || badKey(raw.text) || badKey(raw.topic))
     throw Error("请移除疑似密钥后保存。");
   const kind = raw.kind,
     text = clean(raw.text, 360);
   if (!signals.includes(kind) || !text)
     throw Error("请写下一条具体理由，或选择一个偏好。");
+  if (raw.scope && !["keyword", "project", "global"].includes(raw.scope))
+    throw Error("无法识别记忆适用范围。");
+  if (raw.pending || (raw.product && !clean(raw.product, 100)))
+    throw Error("请先确认适用产品和记忆内容。");
   const scope = ["keyword", "project"].includes(raw.scope)
     ? raw.scope
     : "global";
@@ -57,7 +62,21 @@ export function entry(raw) {
     throw Error("请填写适用关键词，例如白桃、门店灯箱。");
   if (scope === "project" && !clean(raw.projectId))
     throw Error("缺少关联的项目。");
+  const channel = clean(raw.channel, 40);
+  if (raw.channel && !normalize(channel)) throw Error("请填写有效渠道。");
+  const pair =
+    Object.hasOwn(axes, raw.axis) &&
+    Number.isFinite(raw.delta) &&
+    raw.delta &&
+    Math.abs(raw.delta) <= 13 &&
+    kind === "喜欢";
   return {
+    ...(clean(raw.product, 100) ? { product: clean(raw.product, 100) } : {}),
+    ...(channel ? { channel } : {}),
+    ...(pair ? { axis: raw.axis, delta: raw.delta } : {}),
+    ...(withPrevious && raw.previous && raw.previous.id === raw.id
+      ? { previous: entry(raw.previous, false) }
+      : {}),
     id:
       typeof raw.id === "string" && /^[\w-]{4,80}$/.test(raw.id)
         ? raw.id
@@ -81,9 +100,23 @@ export function entry(raw) {
     paused: raw.paused === true,
   };
 }
-export function applies(t, id, context) {
-  if (t.paused) return false;
-  if (t.scope === "project") return id === t.projectId;
+export function applies(t, id, context, options = {}) {
+  if (t.scope && !["project", "keyword", "global"].includes(t.scope))
+    return false;
+  if (t.paused || t.pending || badKey(t.text)) return false;
+  if (
+    t.channel &&
+    (!normalize(options.channel) ||
+      normalize(t.channel) !== normalize(options.channel))
+  )
+    return false;
+  if (
+    t.product &&
+    (!normalize(options.product) ||
+      normalize(t.product) !== normalize(options.product))
+  )
+    return false;
+  if (t.scope === "project") return !!id && id === t.projectId;
   if (t.scope === "keyword")
     return (
       !!normalize(t.topic) && normalize(context).includes(normalize(t.topic))
@@ -91,20 +124,39 @@ export function applies(t, id, context) {
   return true;
 }
 export function scopeLabel(t) {
-  return t.scope === "project"
-    ? "仅 " + (t.projectName || "原项目")
-    : t.scope === "keyword"
-      ? "含「" + t.topic + "」"
-      : "跨项目";
+  return [
+    t.scope === "project"
+      ? "仅 " + (t.projectName || "原项目")
+      : t.scope === "keyword"
+        ? "含「" + t.topic + "」"
+        : "跨项目",
+    t.product,
+    t.channel,
+  ]
+    .filter(Boolean)
+    .join(" · ");
 }
 const scopeKey = (t) =>
-  t.scope + "|" + (t.scope === "project" ? t.projectId : normalize(t.topic));
+  [t.channel || "", t.product || "", t.scope].join("|") +
+  "|" +
+  (t.scope === "project" ? t.projectId : normalize(t.topic));
 const group = (t) =>
-  [scopeKey(t), isRule(t.kind) ? "brand" : "taste", normalize(t.text)].join(
-    "|",
-  );
+  [scopeKey(t), isRule(t.kind) ? t.kind : "taste", normalize(t.text)].join("|");
 export function saveTaste(list, raw) {
   const t = entry({ ...raw, date: Date.now() });
+  const old =
+    list.find((o) => o.id === t.id) ||
+    list.find(
+      (o) =>
+        scopeKey(o) === scopeKey(t) &&
+        o.board === t.board &&
+        ((t.axis && t.axis === o.axis) || group(t) === group(o)),
+    );
+  if (old) {
+    t.id = old.id;
+    t.previous = entry(old, false);
+    if (!t.thumb) t.previous.thumb = "";
+  }
   // Replace repeated clicks on a single artwork and exact reversals, not separate examples.
   return [
     t,
@@ -139,9 +191,11 @@ export function mergeTaste(current, incoming) {
   }
   return items;
 }
-export function shortlist(mem, id, context, includeTaste = true) {
+export function shortlist(mem, id, context = "", opts = {}) {
+  const options = typeof opts === "boolean" ? { explore: !opts } : opts;
+  const includeTaste = !options.explore;
   const cards = (mem?.tastes || []).filter(
-    (t) => (includeTaste || isRule(t.kind)) && applies(t, id, context),
+    (t) => (includeTaste || isRule(t.kind)) && applies(t, id, context, options),
   );
   const map = new Map();
   for (const t of cards) {
@@ -154,9 +208,10 @@ export function shortlist(mem, id, context, includeTaste = true) {
       }
       continue;
     }
-    const match = t.facets.filter((f) => context.includes(f));
+    const match = (t.facets || []).filter((f) => context.includes(f));
+    const { previous, ...active } = t;
     map.set(k, {
-      ...t,
+      ...active,
       votes: 1,
       match,
       why:
@@ -175,7 +230,7 @@ export function shortlist(mem, id, context, includeTaste = true) {
   for (const n of mem?.notes || []) {
     if (
       !n ||
-      !applies(n, id, context) ||
+      !applies(n, id, context, options) ||
       !clean(n.text) ||
       !clean(n.kind) ||
       (!includeTaste && !isRule(n.kind))
@@ -188,6 +243,8 @@ export function shortlist(mem, id, context, includeTaste = true) {
       id: "note-" + key + "-" + nth,
       scope:
         n.scope === "project" || n.scope === "keyword" ? n.scope : "global",
+      channel: clean(n.channel, 40),
+      product: clean(n.product, 100),
       projectId: n.projectId,
       projectName: clean(n.projectName, 50),
       topic: clean(n.topic, 40),
@@ -200,30 +257,57 @@ export function shortlist(mem, id, context, includeTaste = true) {
       why: "品牌记忆",
       date: Number(n.date) || 0,
     };
-    if (!map.has(group(t))) map.set(group(t), t);
+    const k = group(t);
+    if (!map.has(k)) map.set(k, t);
   }
   const score = (t) =>
-    (isRule(t.kind) ? 100 : 0) +
-    (t.scope !== "global" ? 24 : 0) +
+    (isRule(t.kind) ? 200 : 0) +
+    (t.scope === "project"
+      ? 60
+      : t.scope === "keyword" || t.channel || t.product
+        ? 28
+        : 0) +
+    (t.channel ? 4 : 0) +
+    (t.product ? 4 : 0) +
     t.match.length * 3 +
     Math.min(7, t.votes) * 2;
   const ranked = [...map.values()].sort(
     (a, b) => score(b) - score(a) || b.date - a.date,
   );
   // Keep the entire visible text of every matching entry we send. Never silently truncate a prohibition.
-  const picks = [];
-  let length = 0;
+  const picks = [],
+    conflicts = [];
+  let length = 0,
+    blocked = "",
+    total = 0;
   for (const t of ranked) {
-    const line = lineFor(t);
-    if (
-      length + line.length + (picks.length ? 1 : 0) > 3300 ||
-      picks.length >= 16
-    )
+    const winner = picks.find((a) => contradicts(a, t));
+    if (winner) {
+      const hard = isRule(winner.kind) && isRule(t.kind);
+      conflicts.push({ winner, omitted: t, hard });
+      if (hard) blocked = "品牌要求有冲突，请先编辑或暂停冲突条目。";
       continue;
+    }
+    total++;
+    const line = lineFor(t);
+    const encoded = JSON.stringify(line).length - 2;
+    if (
+      length + encoded + (picks.length ? 2 : 0) > 3300 ||
+      picks.length >= 16
+    ) {
+      if (isRule(t.kind))
+        blocked =
+          "品牌要求超出本次容量（16 条或 3300 字），请先合并或精简规范。";
+      continue;
+    }
     picks.push(t);
-    length += line.length + (picks.length > 1 ? 1 : 0);
+    length += encoded + (picks.length > 1 ? 2 : 0);
   }
-  return { picks, total: ranked.length };
+  return { picks, total, conflicts, blocked };
+}
+export function requireReady(pool) {
+  if (pool.blocked) throw Error(pool.blocked);
+  return pool.picks;
 }
 export function lineFor(t) {
   const owner = isRule(t.kind)
@@ -241,7 +325,12 @@ export function lineFor(t) {
     t.text
   );
 }
-export const memoryText = (list) => list.map(lineFor).join("\n");
+export const memoryText = (list) => {
+  const result = list.map(lineFor).join("\n");
+  if (list.length > 16 || result.length > 3300)
+    throw Error("参考超出容量，请精简后再试。");
+  return result;
+};
 export function selectionSummary(picks) {
   const rules = picks.filter((t) => isRule(t.kind)).length,
     notes = picks.filter((t) => !isRule(t.kind) && t.why === "品牌记忆").length;

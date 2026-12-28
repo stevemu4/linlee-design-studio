@@ -465,11 +465,14 @@ export function StorePreview() {
     [mode, pick] = useState("street"),
     [target, place] = useState(0),
     [night, light] = useState(false),
+    [both, pair] = useState(false),
+    [power, adjust] = useState(100),
     [range, distance] = useState(3),
     [fit, stretch] = useState("完整显示"),
     [placements, update] = useState(lab.placements || {}),
     [turn, rotate] = useState(0);
   const canvas = useRef(),
+    second = useRef(),
     drag = useRef(),
     key = mode + ":" + target;
   const val = placements[key],
@@ -491,57 +494,73 @@ export function StorePreview() {
   useEffect(() => {
     let stale = false;
     (async () => {
-      let img = await decode(srcFor(mode, doc.assets)),
-        c = makeCanvas(1536, (1536 * img.height) / img.width),
-        g = c.getContext("2d");
-      g.fillStyle = night ? "#122440" : "#edece8";
-      g.fillRect(0, 0, c.width, c.height);
-      if (night) g.globalAlpha = 0.46;
-      g.drawImage(img, 0, 0, c.width, c.height);
-      g.globalAlpha = 1;
-      for (let [k, item] of Object.entries(all)) {
-        if (!k.startsWith(mode + ":")) continue;
-        const source = doc.boards.find((b) => b.id === item.id);
-        if (!source) continue;
-        let t = await raster(source, doc.assets, { max: 1040 }),
-          [x, y, w, h] = item.rect.map(
-            (v, i) => v * (i % 2 ? c.height : c.width),
-          ),
-          sc =
-            item.fit === "满铺"
-              ? Math.max(w / t.width, h / t.height)
-              : Math.min(w / t.width, h / t.height);
-        g.save();
-        g.translate(x + w / 2, y + h / 2);
-        g.rotate((item.turn * Math.PI) / 180);
-        if (night) {
-          g.shadowColor = "#fffddd";
-          g.shadowBlur = 18;
+      const img = await decode(srcFor(mode, doc.assets));
+      const scans = new Map();
+      const render = async (night, destination) => {
+        const c = makeCanvas(1536, (1536 * img.height) / img.width),
+          g = c.getContext("2d");
+        g.fillStyle = night ? "#122440" : "#edece8";
+        g.fillRect(0, 0, c.width, c.height);
+        if (night) g.globalAlpha = 0.46;
+        g.drawImage(img, 0, 0, c.width, c.height);
+        g.globalAlpha = 1;
+        for (let [k, item] of Object.entries(all)) {
+          if (!k.startsWith(mode + ":")) continue;
+          const source = doc.boards.find((b) => b.id === item.id);
+          if (!source) continue;
+          if (!scans.has(source.id))
+            scans.set(
+              source.id,
+              await raster(source, doc.assets, { max: 1040 }),
+            );
+          let t = scans.get(source.id),
+            [x, y, w, h] = item.rect.map(
+              (v, i) => v * (i % 2 ? c.height : c.width),
+            ),
+            sc =
+              item.fit === "满铺"
+                ? Math.max(w / t.width, h / t.height)
+                : Math.min(w / t.width, h / t.height);
+          g.save();
+          g.translate(x + w / 2, y + h / 2);
+          g.rotate((item.turn * Math.PI) / 180);
+          const lit = night && /:(0|3)$/.test(k);
+          if (lit) {
+            g.shadowColor = "#fffddd";
+            g.shadowBlur = (18 * power) / 100;
+          }
+          g.fillStyle = source.bg;
+          g.fillRect(-w / 2, -h / 2, w, h);
+          g.shadowBlur = 0;
+          g.beginPath();
+          g.rect(-w / 2, -h / 2, w, h);
+          g.clip();
+          g.drawImage(
+            t,
+            (-t.width * sc) / 2,
+            (-t.height * sc) / 2,
+            t.width * sc,
+            t.height * sc,
+          );
+          if (night) {
+            g.fillStyle = lit && power > 100 ? "#fffce4" : "#0b1930";
+            g.globalAlpha = lit ? Math.abs(power - 100) / 150 : 0.38;
+            g.fillRect(-w / 2, -h / 2, w, h);
+          }
+          g.restore();
         }
-        g.fillStyle = source.bg;
-        g.fillRect(-w / 2, -h / 2, w, h);
-        g.shadowBlur = 0;
-        g.beginPath();
-        g.rect(-w / 2, -h / 2, w, h);
-        g.clip();
-        g.drawImage(
-          t,
-          (-t.width * sc) / 2,
-          (-t.height * sc) / 2,
-          t.width * sc,
-          t.height * sc,
-        );
-        g.restore();
-      }
-      if (stale || !canvas.current) return;
-      canvas.current.width = c.width;
-      canvas.current.height = c.height;
-      canvas.current.getContext("2d").drawImage(c, 0, 0);
+        if (stale || !destination.current) return;
+        destination.current.width = c.width;
+        destination.current.height = c.height;
+        destination.current.getContext("2d").drawImage(c, 0, 0);
+      };
+      await render(both ? false : night, canvas);
+      if (both && !stale) await render(true, second);
     })().catch((e) => toast(e.message));
     return () => {
       stale = true;
     };
-  }, [mode, target, b, placements, night, turn, fit]);
+  }, [mode, target, b, placements, night, turn, fit, both, power]);
   return (
     <>
       <Panel extra={<BoardPick />} title="上墙模拟">
@@ -571,9 +590,21 @@ export function StorePreview() {
           >
             上传门店照片
           </FileBtn>
-          <button onClick={() => light(!night)}>
+          <button
+            onClick={() => {
+              pair(false);
+              light(!night);
+            }}
+          >
             {night ? <Sun size={16} /> : <Moon size={16} />}
             {night ? "白天" : "夜晚"}
+          </button>
+          <button
+            aria-pressed={both}
+            className={both ? "on" : ""}
+            onClick={() => pair(!both)}
+          >
+            昼夜对照
           </button>
           <div className="grow" />
           <Tags
@@ -585,9 +616,12 @@ export function StorePreview() {
       </Panel>
       <div className="split">
         <div
-          className="storeView"
-          style={{ background: night ? "#102033" : "#e5e9e5" }}
+          className={"storeView" + (both ? " both" : "")}
+          style={{
+            background: both ? "var(--faint)" : night ? "#102033" : "#e5e9e5",
+          }}
         >
+          {both && <small>白天 · 拖动调整两张图的广告位</small>}
           <canvas
             ref={canvas}
             style={{ width: (3 / range) * 100 + "%" }}
@@ -611,8 +645,30 @@ export function StorePreview() {
               });
             }}
           />
+          {both && (
+            <>
+              <small>夜晚 · 灯箱与菜单屏发光模拟</small>
+              <canvas
+                aria-label="夜间对照"
+                ref={second}
+                style={{ width: (3 / range) * 100 + "%", cursor: "default" }}
+              />
+            </>
+          )}
         </div>
         <Panel title="广告位">
+          {(both || night) && (
+            <Field
+              type="range"
+              min="40"
+              max="140"
+              step="5"
+              label={"灯箱与菜单屏相对亮度　" + power + "%"}
+              value={power}
+              on={(v) => adjust(+v)}
+            />
+          )}
+
           <Tags
             items={targets}
             value={targets[target]}
@@ -651,9 +707,17 @@ export function StorePreview() {
             </button>
             <button
               onClick={() =>
-                run(() =>
-                  savePNG("门店模拟-" + targets[target], canvas.current),
-                )
+                run(() => {
+                  const day = canvas.current;
+                  if (!both) return savePNG("门店模拟-" + targets[target], day);
+                  const c = makeCanvas(day.width, day.height * 2 + 8),
+                    g = c.getContext("2d");
+                  g.fillStyle = "#fff";
+                  g.fillRect(0, 0, c.width, c.height);
+                  g.drawImage(day, 0, 0);
+                  g.drawImage(second.current, 0, day.height + 8);
+                  return savePNG("门店昼夜对照-" + targets[target], c);
+                })
               }
             >
               导出图片

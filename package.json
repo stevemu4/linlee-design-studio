@@ -1,11 +1,12 @@
 {
   "name": "linlee-design-studio",
-  "version": "2.2.0",
+  "version": "3.0.0",
   "private": true,
   "scripts": {
     "build": "node build.cjs",
     "mac": "bash build-mac.sh",
     "test": "node --test tests/*.test.mjs",
+    "check:v3": "npm run build && node qa/v3.cjs",
     "check:upgrade": "npm run build && node qa/upgrade.cjs",
     "check:mac-ui": "bash build-mac.sh test && mkdir -p qa/run/upgrade && \"dist/LINLEE Design Studio-Test.app/Contents/MacOS/LINLEE Design Studio\" upgrade \"$PWD/qa/run/upgrade\"",
     "check:creation": "npm run build && node qa/creation.cjs",

@@ -1,5 +1,5 @@
 import { memory, checkBudget, config } from "./engine.mjs";
-import { shortlist, memoryText } from "./taste.mjs";
+import { shortlist, memoryText, requireReady } from "./taste.mjs";
 import {
   direct,
   projectContext,
@@ -288,7 +288,9 @@ export async function design({
   const picked = restored
     ? restored.choices.picks
     : mode === "auto" || mode === "chat"
-      ? shortlist(memory, doc.id, contextFor(doc, text)).picks
+      ? requireReady(
+          shortlist(memory, doc.id, contextFor(doc, text), doc.lab?.brief),
+        )
       : [];
   let step = restored?.plan ?? { action: "draw", prompt: text, reply: "" };
   if (!restored && !mask && (mode === "auto" || mode === "chat")) {

@@ -7,8 +7,8 @@ import {
   removePlan,
 } from "./private.mjs";
 import { contextFor } from "./direction.mjs";
-import { memory, config } from "./engine.mjs";
-import { shortlist, lineFor } from "./taste.mjs";
+import { memory, taskUsage } from "./engine.mjs";
+import { shortlist, lineFor, requireReady } from "./taste.mjs";
 import { Modal } from "./components.jsx";
 
 export function useProofs({ doc, content, display, wait, controller, toast }) {
@@ -98,22 +98,20 @@ export function useProofs({ doc, content, display, wait, controller, toast }) {
   async function resume(row) {
     const value = await loadPlan(doc.id, row);
     // If an earlier image request failed after submission, keep its cost and request count.
-    const logged = config().log.filter((c) => c.taskId === value.task.id);
-    if (logged.length > value.task.calls) {
-      const extra = logged.length - value.task.calls;
-      value.task.calls = logged.length;
-      value.task.cost = Math.max(
-        value.task.cost,
-        logged.reduce((n, r) => n + (r.cost || 0), 0),
-      );
+    const logged = taskUsage(value.task.id);
+    if (logged.calls > value.task.calls) {
+      const extra = logged.calls - value.task.calls;
+      value.task.calls = logged.calls;
+      value.task.cost = Math.max(value.task.cost, logged.cost);
       value.task.max += extra;
       value.retry = true;
     }
-    const active = shortlist(
-      memory,
-      doc.id,
-      contextFor(doc, value.resume.text),
-    ).picks;
+    const active = requireReady(
+      shortlist(memory, doc.id, contextFor(doc, value.resume.text), {
+        ...doc.lab?.brief,
+        explore: value.choices.explore,
+      }),
+    );
     const valid = value.choices.picks.filter((t) =>
       active.some((a) => a.id === t.id && lineFor(a) === lineFor(t)),
     );

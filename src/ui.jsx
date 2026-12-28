@@ -4,7 +4,11 @@ import { uid, photo, makeBoard } from "./scene.mjs";
 import { normalize, srcFor, raster, decode } from "./render.mjs";
 import { save, native, bridge, isKey, read, fileName } from "./io.mjs";
 import { Pic } from "./components.jsx";
-import { preferences } from "./engine.mjs";
+import { memory } from "./engine.mjs";
+import { requireReady, shortlist, memoryText } from "./taste.mjs";
+import { contextFor } from "./direction.mjs";
+import { rememberUse } from "./private.mjs";
+import { recipeFor } from "./product.mjs";
 export const H = createContext(null);
 export const useH = () => useContext(H);
 export const clean = (s) =>
@@ -184,6 +188,7 @@ export function Product({ label = "产品原图" }) {
   const options = [
     ["guava", "粉芭乐柠檬茶"],
     ["tea", "手打柠檬茶"],
+    ["duck", "林里鸭 · 占位，待换图"],
     ...Object.values(doc.assets).map((a) => [a.id, a.name]),
     ...mem.files
       .filter((a) => a.src && !doc.assets[a.id] && a.type === "产品")
@@ -260,13 +265,37 @@ export function RefLink({ url }) {
     </button>
   );
 }
-export async function ask(prompt, images = [], blind = false) {
-  const { text } = await native("consult", {
-    text: (
-      prompt + (blind ? "" : "\n已确认的品牌记忆\n" + preferences())
-    ).slice(0, 15500),
-    images,
-  });
+export async function ask(
+  prompt,
+  images = [],
+  blind = false,
+  doc = {},
+  label = "提案评审",
+) {
+  const brief = doc.lab?.brief || {};
+  // Do not match topics against untrusted research snippets or past projects.
+  const picks = blind
+    ? []
+    : requireReady(shortlist(memory, doc.id, contextFor(doc, label), brief));
+  const content = blind
+    ? prompt
+    : [
+        prompt,
+        recipeFor({ ...brief, recipe: doc.lab?.recipe }),
+        "已确认的品牌记忆",
+        memoryText(picks),
+      ]
+        .filter(Boolean)
+        .join("\n");
+  if (content.length > 16000)
+    throw Error("保留完整品牌规范后内容过长，请缩减本次输入。");
+  const { text } = await native("consult", { text: content, images });
+  if (doc.id && picks.length)
+    try {
+      await rememberUse(doc.id, label, picks);
+    } catch {
+      return text + "\n（本机引用快照未能保存）";
+    }
   return text;
 }
 export const screenShot = async (b, doc, max = 768) =>

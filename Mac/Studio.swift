@@ -128,6 +128,8 @@ final class Studio: NSObject, NSApplicationDelegate, WKScriptMessageHandlerWithR
     }
     let view = menu("显示")
     add(view, "创意中心", "1", "hub")
+    add(view, "对比审稿", "2", "compare")
+    add(view, "审美档案", "3", "tastes")
     add(view, "切换侧栏", "s", "side", [.command, .control])
     view.addItem(.separator())
     add(view, "放大", "=", "zoomIn")

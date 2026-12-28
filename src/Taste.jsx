@@ -1,3 +1,5 @@
+import { MemoryPanel } from "./MemoryPanel.jsx";
+import { contextFor } from "./direction.mjs";
 import { References } from "./References.jsx";
 import React, { useState } from "react";
 import {
@@ -16,6 +18,7 @@ import { raster } from "./render.mjs";
 import { memory, linkMemory } from "./engine.mjs";
 import { request, getProject } from "./io.mjs";
 import {
+  shortlist,
   signals,
   facets,
   isRule,
@@ -27,7 +30,7 @@ import {
 } from "./taste.mjs";
 
 const toggle = (a, v) => (a.includes(v) ? a.filter((t) => t !== v) : [...a, v]);
-export function TasteModal({ doc, target, close, toast, notify }) {
+export function TasteModal({ doc, target, close, toast, notify, revise }) {
   const board = target.board;
   const [list, setList] = useState(memory.tastes || []),
     [filter, setFilter] = useState("全部"),
@@ -40,12 +43,14 @@ export function TasteModal({ doc, target, close, toast, notify }) {
     facets: [],
     scope: "global",
     topic: "",
+    channel: "",
     source: board?.name || "",
     board: board?.id || "",
     projectId: doc.id,
     projectName: doc.name,
     keep: !!board,
   });
+  const [intent, intend] = useState("这张没做好");
   const [value, set] = useState(target.kind ? draft(target.kind) : null);
   const patch = (p) => {
     set((v) => ({ ...v, ...p }));
@@ -59,7 +64,21 @@ export function TasteModal({ doc, target, close, toast, notify }) {
     }
   };
   const enabled = list.filter((t) => !t.paused);
-  const trends = trendList(enabled);
+  const pool = shortlist(
+    { ...memory, tastes: list },
+    doc.id,
+    contextFor(doc, ""),
+    doc.lab?.brief,
+  );
+  const trends = trendList(pool.picks);
+  const temporary = !!(
+    value &&
+    !value.id &&
+    board &&
+    !value.axis &&
+    value.kind === "避免"
+  );
+  const once = temporary && intent !== "以后都这样";
   const visible = list.filter(
     (t) =>
       filter === "全部" ||
@@ -82,6 +101,7 @@ export function TasteModal({ doc, target, close, toast, notify }) {
       notify();
       toast(message);
       set(null);
+      intend("以后都这样");
       remove("");
       setFilter("全部");
     } catch (e) {
@@ -98,6 +118,10 @@ export function TasteModal({ doc, target, close, toast, notify }) {
         "image/jpeg",
         0.78,
       );
+    if (v.axis && v.text !== value.originalText) {
+      delete v.axis;
+      delete v.delta;
+    }
     return saveTaste(rows, v);
   }
   const alert = error && (
@@ -127,16 +151,20 @@ export function TasteModal({ doc, target, close, toast, notify }) {
             <button
               className="primary"
               disabled={busy || !value.text.trim()}
-              onClick={() => change(submit, "已保存，后续创作会按适用范围参考")}
+              onClick={() =>
+                once
+                  ? revise(board, value.text, intent)
+                  : change(submit, "已保存，后续创作会按适用范围参考")
+              }
             >
               <Check size={16} />
-              确认记住
+              {once ? "带到本次改稿" : "确认记住"}
             </button>
           </>
         }
       >
         <div className="cr tasteEdit">
-          {((board && !value.id) || value.thumb) && (
+          {((board && !value.id && !value.axis) || value.thumb) && (
             <div className="tastePicture">
               {value.id ? (
                 <img src={value.thumb} />
@@ -144,17 +172,21 @@ export function TasteModal({ doc, target, close, toast, notify }) {
                 <Pic b={board} assets={doc.assets} max={460} />
               )}
               <strong>{value.source}</strong>
-              <label>
-                <input
-                  type="checkbox"
-                  checked={value.keep}
-                  onChange={(e) => patch({ keep: e.target.checked })}
-                />
-                保留本机缩略图
-              </label>
-              <small>
-                只有在创意总监中勾选后，才会把这张缩略图用于策划和复核。
-              </small>
+              {!once && (
+                <label>
+                  <input
+                    type="checkbox"
+                    checked={value.keep}
+                    onChange={(e) => patch({ keep: e.target.checked })}
+                  />
+                  保留本机缩略图
+                </label>
+              )}
+              {!once && (
+                <small>
+                  只有在创意总监中勾选后，才会把这张缩略图用于策划和复核。
+                </small>
+              )}
             </div>
           )}
           <div className="crStack">
@@ -170,10 +202,34 @@ export function TasteModal({ doc, target, close, toast, notify }) {
                 </button>
               ))}
             </div>
+            {temporary && (
+              <>
+                <div className="crGroup">
+                  {["这张没做好", "只改这一次", "以后都这样"].map((k) => (
+                    <button
+                      key={k}
+                      aria-pressed={intent === k}
+                      onClick={() => intend(k)}
+                    >
+                      {k}
+                    </button>
+                  ))}
+                </div>
+                <small>
+                  {once
+                    ? "只带到这次改稿，不写入审美档案。提交前可以继续编辑。"
+                    : "确认后才会作为偏好保存，可选择适用范围。"}
+                </small>
+              </>
+            )}
             <label className="crField">
-              {isRule(value.kind)
-                ? "这条品牌要求是什么？"
-                : "具体哪里打动你，或让你不满意？"}
+              {once
+                ? intent === "这张没做好"
+                  ? "哪一点没有按要求做到？"
+                  : "只想这次怎么改？"
+                : isRule(value.kind)
+                  ? "这条品牌要求是什么？"
+                  : "具体哪里打动你，或让你不满意？"}
               <textarea
                 aria-label="审美理由"
                 rows={3}
@@ -200,58 +256,84 @@ export function TasteModal({ doc, target, close, toast, notify }) {
                 </button>
               ))}
             </div>
-            <div>
-              <b>关注的细节</b>
-              <div className="crPills">
-                {facets.map((f) => (
-                  <button
-                    key={f}
-                    aria-pressed={value.facets.includes(f)}
-                    onClick={() => patch({ facets: toggle(value.facets, f) })}
-                  >
-                    {f}
-                  </button>
-                ))}
-              </div>
-            </div>
-            <div className="crRow">
-              <label className="crField">
-                适用范围
-                <select
-                  value={value.scope}
-                  onChange={(e) =>
-                    patch({
-                      scope: e.target.value,
-                      ...(e.target.value === "project"
-                        ? { projectId: doc.id, projectName: doc.name }
-                        : {}),
-                    })
-                  }
-                >
-                  <option value="global">所有项目</option>
-                  <option value="keyword">产品或场景关键词</option>
-                  <option value="project">
-                    {value.scope === "project"
-                      ? "仅 " + value.projectName
-                      : "仅当前项目"}
-                  </option>
-                </select>
-              </label>
-              {value.scope === "keyword" && (
-                <label className="crField">
-                  匹配关键词
-                  <input
-                    value={value.topic}
-                    placeholder="白桃 / 灯箱，填一个"
-                    maxLength={40}
-                    onChange={(e) => patch({ topic: e.target.value })}
-                  />
-                </label>
-              )}
-            </div>
-            <small>
-              只记录你确认的取舍。个人偏好用于指导创作，林里规范和禁忌优先。
-            </small>
+            {!once && (
+              <>
+                <div>
+                  <b>关注的细节</b>
+                  <div className="crPills">
+                    {facets.map((f) => (
+                      <button
+                        key={f}
+                        aria-pressed={value.facets.includes(f)}
+                        onClick={() =>
+                          patch({ facets: toggle(value.facets, f) })
+                        }
+                      >
+                        {f}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+                <div className="crRow">
+                  <label className="crField">
+                    适用范围
+                    <select
+                      value={value.scope}
+                      onChange={(e) =>
+                        patch({
+                          scope: e.target.value,
+                          ...(e.target.value === "project"
+                            ? { projectId: doc.id, projectName: doc.name }
+                            : {}),
+                        })
+                      }
+                    >
+                      <option value="global">所有项目</option>
+                      <option value="keyword">产品或场景关键词</option>
+                      <option value="project">
+                        {value.scope === "project"
+                          ? "仅 " + value.projectName
+                          : "仅当前项目"}
+                      </option>
+                    </select>
+                  </label>
+                  {value.scope === "keyword" && (
+                    <label className="crField">
+                      匹配关键词
+                      <input
+                        value={value.topic}
+                        placeholder="白桃 / 灯箱，填一个"
+                        maxLength={40}
+                        onChange={(e) => patch({ topic: e.target.value })}
+                      />
+                    </label>
+                  )}
+                </div>
+                <div className="scopeInput">
+                  <label className="crField">
+                    限定产品（可选）
+                    <input
+                      placeholder="与项目产品名完全一致"
+                      maxLength={100}
+                      value={value.product || ""}
+                      onChange={(e) => patch({ product: e.target.value })}
+                    />
+                  </label>
+                  <label className="crField">
+                    适用渠道（可选）
+                    <input
+                      placeholder="留空不限，例如门店灯箱"
+                      maxLength={40}
+                      value={value.channel || ""}
+                      onChange={(e) => patch({ channel: e.target.value })}
+                    />
+                  </label>
+                </div>
+                <small>
+                  限定产品和渠道时，须与上市项目中的字段一致。林里规范和禁忌优先。
+                </small>
+              </>
+            )}
             {alert}
           </div>
         </div>
@@ -299,6 +381,13 @@ export function TasteModal({ doc, target, close, toast, notify }) {
             {enabled.filter((t) => isRule(t.kind)).length} 品牌要求
           </div>
         </div>
+        <MemoryPanel
+          pool={pool}
+          onDraft={(p) => {
+            intend("以后都这样");
+            set({ ...draft(), ...p, originalText: p.text });
+          }}
+        />
         <References project={doc.id} archive />
         {trends.length > 0 && (
           <div className="crPills">
@@ -340,6 +429,26 @@ export function TasteModal({ doc, target, close, toast, notify }) {
                 {t.paused ? " · 已暂停" : ""}
               </small>
               <strong>{t.text}</strong>
+              {t.previous && (
+                <details className="priorTaste">
+                  <summary>查看上一版</summary>
+                  <small>
+                    {t.previous.text} · {scopeLabel(t.previous)}
+                  </small>
+                  <button
+                    className="crLink"
+                    disabled={busy}
+                    onClick={() =>
+                      change(
+                        (rows) => saveTaste(rows, t.previous),
+                        "已恢复上一版",
+                      )
+                    }
+                  >
+                    恢复上一版
+                  </button>
+                </details>
+              )}
               <small>
                 {[
                   ...t.facets,
@@ -375,7 +484,9 @@ export function TasteModal({ doc, target, close, toast, notify }) {
                     i={PencilLine}
                     label="编辑记录"
                     disabled={busy}
-                    onClick={() => set({ ...t, keep: !!t.thumb })}
+                    onClick={() =>
+                      set({ ...t, originalText: t.text, keep: !!t.thumb })
+                    }
                   />
                   <Icon
                     i={t.paused ? Play : Pause}

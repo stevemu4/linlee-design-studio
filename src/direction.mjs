@@ -2,6 +2,8 @@ import { uid, makeBoard, photo, title, newLayer } from "./scene.mjs";
 import { preview, native } from "./io.mjs";
 import { raster, decode, png } from "./render.mjs";
 import { badKey, clean, memoryText, lineFor } from "./taste.mjs";
+import { recipeFor } from "./product.mjs";
+import { profileText } from "./calibration.mjs";
 import { checkBudget } from "./engine.mjs";
 
 export const reportLabels = {
@@ -63,13 +65,13 @@ export function verifiedReview(r) {
 }
 export function recent(doc) {
   return doc.messages
-    .filter((m) => !m.sample && !m.example)
+    .filter((m) => !m.sample && !m.example && !m.once)
     .slice(-8)
     .map((m) => (m.user ? "用户 " : "助手 ") + clean(m.text, 360));
 }
 export function projectContext(doc) {
   const brief = doc.lab?.brief || {};
-  return Object.fromEntries(
+  const context = Object.fromEntries(
     [
       "product",
       "goal",
@@ -83,9 +85,16 @@ export function projectContext(doc) {
       .filter((k) => brief[k] && clean(String(brief[k])))
       .map((k) => [k, clean(String(brief[k]), 240)]),
   );
+  const spec = recipeFor({ ...brief, recipe: doc.lab?.recipe });
+  return spec ? { ...context, 已确认产品: spec } : context;
 }
 export const contextFor = (doc, text) =>
-  [text, ...Object.values(projectContext(doc))].join(" ");
+  [
+    text,
+    ...["product", "channel", "goal", "headline", "selling"].map((k) =>
+      clean(doc.lab?.brief?.[k], 240),
+    ),
+  ].join(" ");
 export function useText(s) {
   if (!s?.trim() || s.length > 12000 || badKey(s))
     throw Error("请填写 12000 字内的提示词，并移除疑似密钥。");
@@ -180,7 +189,13 @@ export async function direct(values) {
   const initial = {
     本次需求: text,
     项目资料: projectContext(doc),
-    近期对话: recent(doc),
+    近期对话: choices.explore ? [] : recent(doc),
+    本次例外: choices.once
+      ? "本次改稿中的个人要求优先于历史个人偏好，保留林里规范。"
+      : undefined,
+    本轮偏好: choices.explore
+      ? "探索新方向，仅遵守品牌规范和本次需求"
+      : profileText(picks),
     品牌与审美: memoryText(picks),
     参考图顺序: labels,
     尺寸: ratio,
@@ -266,6 +281,7 @@ export async function direct(values) {
         设计需求: text,
         产品资料: restored?.resume.project ?? initial.项目资料,
         审美约束: initial.品牌与审美,
+        本轮偏好: initial.本轮偏好,
         设计意图: plan.strategy,
         应用指令: next,
         阶段: sequence,

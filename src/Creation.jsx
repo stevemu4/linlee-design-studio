@@ -1,3 +1,4 @@
+import { MemoryStatus } from "./MemoryPanel.jsx";
 import { References } from "./References.jsx";
 import React, { useState } from "react";
 import {
@@ -134,7 +135,12 @@ export function CreationPrefs({ mode, settings }) {
   );
 }
 export function CreatorStrip({ doc, board, mode, draft, taste, setup, busy }) {
-  const hits = shortlist(memory, doc.id, contextFor(doc, draft)).picks;
+  const hits = shortlist(
+    memory,
+    doc.id,
+    contextFor(doc, draft),
+    doc.lab?.brief,
+  ).picks;
   const n = memory.tastes.filter((t) => !t.paused).length;
   return (
     <div className="crStrip">
@@ -148,10 +154,34 @@ export function CreatorStrip({ doc, board, mode, draft, taste, setup, busy }) {
       </button>
       <span className="grow" />
       {mode === "director" ? (
-        <button className="crLink" disabled={busy} onClick={setup}>
-          {hits.length ? "可参考 " + hits.length + " 条" : "设置创意任务"}
-          <ChevronRight size={13} />
-        </button>
+        <>
+          {board && (
+            <>
+              <button
+                className="fastVote"
+                title="喜欢"
+                aria-label="喜欢"
+                disabled={busy}
+                onClick={() => taste(board, "喜欢")}
+              >
+                <Heart size={15} />
+              </button>
+              <button
+                className="fastVote"
+                title="避开"
+                aria-label="避开"
+                disabled={busy}
+                onClick={() => taste(board, "避免")}
+              >
+                <ThumbsDown size={15} />
+              </button>
+            </>
+          )}
+          <button className="crLink" disabled={busy} onClick={setup}>
+            {hits.length ? "可参考 " + hits.length + " 条" : "设置创意任务"}
+            <ChevronRight size={13} />
+          </button>
+        </>
       ) : board ? (
         <>
           <button disabled={busy} onClick={() => taste(board, "喜欢")}>
@@ -244,17 +274,25 @@ export function DirectorSetup({
       thumb: a.src,
       why: "历史定稿",
     }));
-  const pool = shortlist(memory, doc.id, contextFor(doc, draft));
+  const [explore, setExplore] = useState(!!initial.explore);
+  const pool = shortlist(memory, doc.id, contextFor(doc, draft), {
+    ...doc.lab?.brief,
+    explore,
+  });
   const picks = pool.picks.filter((t) => !excluded.includes(t.id));
   const refs = visual.filter((id) =>
-    [...picks, ...archives].some((t) => t.id === id && t.thumb),
+    [...picks, ...(explore ? [] : archives)].some(
+      (t) => t.id === id && t.thumb,
+    ),
   );
-  const history = archives.filter((a) => refs.includes(a.id));
+  const history = explore ? [] : archives.filter((a) => refs.includes(a.id));
   const counts = planCounts("director", autoFix);
   const quote = estimate(...counts),
     brief = projectContext(doc);
   const opts = {
     direction,
+    explore,
+    once: initial.once,
     visual: refs,
     excluded,
     typeset,
@@ -269,6 +307,7 @@ export function DirectorSetup({
   } catch (e) {
     trouble = e.message;
   }
+  if (pool.blocked) trouble = pool.blocked;
   if (badKey(draft)) trouble = "请先移除疑似密钥。";
   if (draft.length > 4000) trouble = "请将创意需求控制在 4000 字内。";
   return (
@@ -281,9 +320,10 @@ export function DirectorSetup({
           <div className="crSum">
             最多 {counts[0] + counts[1]} 次请求 · {quote.label}
             <small>
-              策划发给 OpenAI · 需求、项目资料、最近 8 条对话、{picks.length}{" "}
-              条参考、{refs.length + Number(!!(librarySource || useSource))}{" "}
-              张图
+              策划发给 OpenAI · 需求、项目资料、
+              {!explore ? "最近 8 条对话、" : ""}
+              {picks.length} 条参考、
+              {refs.length + Number(!!(librarySource || useSource))} 张图
             </small>
           </div>
           <span className="grow" />
@@ -330,6 +370,11 @@ export function DirectorSetup({
                 placeholder="做一张白桃柠檬茶上新海报，像夏日午后的第一口，想要轻盈、有食欲。"
               />
             </label>
+            {initial.once && (
+              <small className="once">
+                仅限本次改稿。此轮对话会留在工程里，后续策划不会引用，也不会加入审美档案。
+              </small>
+            )}
             {Object.keys(brief).length > 0 && (
               <details className="crDetail">
                 <summary>已带入上市资料 · {brief.product || doc.name}</summary>
@@ -451,6 +496,20 @@ export function DirectorSetup({
                 管理偏好
               </button>
             </div>
+            <label className="crChoice">
+              <input
+                type="checkbox"
+                checked={explore}
+                onChange={(e) => {
+                  setExplore(e.target.checked);
+                  pin([]);
+                }}
+              />
+              <span>
+                探索新方向<small>保留品牌要求，不带个人偏好和近期对话。</small>
+              </span>
+            </label>
+            <MemoryStatus pool={pool} picks={picks} />
             {pool.picks.length ? (
               <>
                 <small>
@@ -515,7 +574,7 @@ export function DirectorSetup({
                 </button>
               </div>
             )}
-            {!!archives.length && (
+            {!!archives.length && !explore && (
               <details className="crDetail">
                 <summary>历史定稿对照 · 已选 {history.length}</summary>
                 <div className="crScroll">

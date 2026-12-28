@@ -1,7 +1,11 @@
+import { MemoryStatus, ConsultationPreview } from "./MemoryPanel.jsx";
+import { recipeFor, productFields } from "./product.mjs";
+import { profileFor } from "./calibration.mjs";
 import { rememberUse } from "./private.mjs";
 import { contextFor } from "./direction.mjs";
 import {
   mergeTaste,
+  requireReady,
   selectionSummary,
   memoryText,
   shortlist,
@@ -99,6 +103,66 @@ function Fields({ items }) {
     />
   ));
 }
+function RecipeEditor({ info, setRecipe }) {
+  const confirmed = recipeFor(info);
+  const [values, set] = useState(confirmed ? info.recipe : {});
+  const dirty = Object.keys(productFields).some(
+    (k) => (values[k] || "") !== (confirmed ? info.recipe[k] || "" : ""),
+  );
+  return (
+    <Panel
+      title="产品核对"
+      extra={<span className="tag">{confirmed ? "已确认" : "待补充"}</span>}
+    >
+      <p>
+        只填写研发资料或实拍能确认的内容。未填写的字段留空。只对当前产品「
+        {info.product}」生效。
+      </p>
+      <div className="g2">
+        {Object.entries(productFields).map(([k, label]) => (
+          <Field
+            key={k}
+            label={label}
+            maxLength={120}
+            value={values[k]}
+            placeholder="待确认"
+            on={(v) => set({ ...values, [k]: v })}
+          />
+        ))}
+      </div>
+      <Bar>
+        <button
+          className="cta"
+          disabled={
+            !dirty ||
+            !recipeFor({
+              ...info,
+              recipe: { ...values, product: info.product },
+            })
+          }
+          onClick={() => setRecipe({ ...values, product: info.product })}
+        >
+          确认产品资料
+        </button>
+        {confirmed && (
+          <button
+            onClick={() => {
+              setRecipe(null);
+              set({});
+            }}
+          >
+            撤销确认
+          </button>
+        )}
+      </Bar>
+      <small>
+        {dirty
+          ? "尚未确认修改。只有已确认版本会用于提案、智能规划和总监复核。"
+          : confirmed || "不使用任何默认配方。"}
+      </small>
+    </Panel>
+  );
+}
 export function Campaign() {
   const { doc, lab, setLab, setBrief, info, open, toast, run } = useH(),
     [list, set] = useState([]);
@@ -119,6 +183,7 @@ export function Campaign() {
                   ["price", "到手价（元）", "number"],
                   ["date", "上市日", "date"],
                   ["region", "活动范围"],
+                  ["channel", "主投渠道", null, "如门店灯箱、外卖商品图"],
                   ["budget", "项目预算（元）", "number"],
                 ]}
               />
@@ -137,6 +202,15 @@ export function Campaign() {
               <button onClick={() => open("collection")}>延展上市物料</button>
             </Bar>
           </Panel>
+          <RecipeEditor
+            key={info.product}
+            info={{ ...info, recipe: lab.recipe }}
+            setRecipe={(recipe) => {
+              if (recipe && !lab.brief?.product)
+                setBrief({ product: info.product });
+              setLab({ recipe });
+            }}
+          />
           <Panel title="渠道补充文案">
             <p>以下内容用于新制物料。请用核实过的卖点、优惠和操作要求。</p>
             <div className="g2">
@@ -285,11 +359,15 @@ export function Director() {
     profile,
   } = useH();
   const cue = contextFor(doc, info.product + " " + info.goal);
-  const pool = shortlist(mem, doc.id, cue);
+  const pool = shortlist(mem, doc.id, cue, {
+    product: info.product,
+    channel: info.channel,
+  });
   const [excluded, omit] = useState(session.excluded || []),
     [unfold, showRefs] = useState(false);
   const selected = pool.picks.filter((t) => !excluded.includes(t.id));
   const rec = recommend(info, selected);
+  const alternative = rec === 4 ? 2 : 4;
   const [lastSent, setLast] = useState(null);
   const [idx, pick] = useState(lab.index ?? rec),
     [view, setView] = useState(session.view || "方向详情");
@@ -298,12 +376,15 @@ export function Director() {
     setView(v);
   };
   const i = idx,
-    arr = directions(info, lab.customFor === info.product ? lab.custom : []),
+    arr = directions(info, lab.customFor === info.product ? lab.custom : [], {
+      index: alternative,
+      profile: profileFor(selected),
+    }),
     style = lab.ref?.active ? lab.ref.tint : undefined;
   const mix = lab.mix || [0, 3, 4],
     boards = useMemo(
       () => arr.map((a, j) => concept(info, arr, [j, j, j], style)),
-      [lab, idx],
+      [lab, idx, excluded, mem],
     ),
     a = arr[i],
     combined = concept(info, arr, mix, style),
@@ -334,16 +415,23 @@ export function Director() {
       cur,
       chosen,
       excluded,
+      view !== "融合创意" && i === alternative,
     );
   }
   async function expand() {
+    requireReady(pool);
+    const facts = strip(info);
     const { text } = await native("consult", {
       text:
         "以下资料为本次提案参考，优先执行林里规范与禁忌，个人偏好服从本次需求。\n" +
         memoryText(selected) +
         "\n" +
         "围绕林里上市需求 " +
-        JSON.stringify(strip(info)) +
+        JSON.stringify(facts) +
+        recipeFor({ ...info, recipe: lab.recipe }) +
+        "。其中" +
+        letter(alternative) +
+        "案为探索方向，避开习惯构图，保留林里硬性规范和已确认产品资料。其他四案体现适用偏好。" +
         " 设计五套原创方案，按下列风格顺序逐个输出，每个方向有六个字段 name(短主题8字内)、insight(创意洞察)、claim(宣传句)、pack(包装创意)、social(社媒建议)、cost(成本和难度)，所有字段用中文字符串。只返回有5个对象的JSON数组，禁止虚构未提供的活动事实。风格为 " +
         arr.map((d) => d.tone).join("、") +
         "。只提炼参考图的光线或色调。",
@@ -427,8 +515,19 @@ export function Director() {
           <Sparkles size={16} />用{chosen}继续创作
         </button>
       </div>
+      {info.asset === "duck" && (
+        <small className="assetNotice">
+          该产品还没有匹配的实拍图，林里鸭仅作占位。请在「项目资料」中更换原图。
+        </small>
+      )}
+      {pool.blocked && !unfold && (
+        <p role="alert" className="crError">
+          {pool.blocked}
+        </p>
+      )}
       {unfold && (
         <section className="refPanel">
+          <MemoryStatus pool={pool} picks={selected} />
           <div className="bar">
             <strong>{selectionSummary(selected)}</strong>
             <span className="grow" />
@@ -546,6 +645,9 @@ export function Director() {
                 </span>
               )}
               {rec === j && <span className="picked">建议先看</span>}
+              {j === alternative && (
+                <span className="picked wildcard">探索</span>
+              )}
             </div>
             <div className="dirtxt">
               <b>
@@ -794,7 +896,20 @@ export function Identity() {
       tastes: mergeTaste(mem.tastes || [], data.tastes),
       notes: [
         ...mem.notes,
-        ...data.notes.filter((n) => !mem.notes.some((t) => t.text === n.text)),
+        ...data.notes.filter(
+          (n) =>
+            !mem.notes.some((t) =>
+              [
+                "text",
+                "kind",
+                "scope",
+                "projectId",
+                "topic",
+                "product",
+                "channel",
+              ].every((k) => t[k] === n[k]),
+            ),
+        ),
       ],
       files: [
         ...mem.files,
@@ -983,7 +1098,7 @@ export const examples = catalog.filter(
   (t) => t.asset && t.palette && t.brand !== "林里",
 );
 export function Study() {
-  const { lab, setLab, info, open, send, run, toast, online } = useH();
+  const { doc, lab, setLab, info, open, send, run, toast, online } = useH();
   const [q, query] = useState(""),
     [brand, brandSet] = useState("全部品牌"),
     [year, years] = useState("全部年份"),
@@ -1200,6 +1315,10 @@ export function Study() {
                       info.product +
                       " 构思独立原创方向。只引用明确的互动数据。" +
                       JSON.stringify(pins.map(strip)).slice(0, 11000),
+                    [],
+                    false,
+                    doc,
+                    "灵感研究",
                   ),
                 }),
               )
@@ -1209,6 +1328,7 @@ export function Study() {
           </button>
         </Bar>
       </div>
+      <ConsultationPreview doc={doc} label="灵感研究" />
       <Answer>{lab.research}</Answer>
       {focus && (
         <Panel

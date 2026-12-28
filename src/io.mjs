@@ -314,6 +314,14 @@ export async function loadProject(file) {
       !Object.values(lab.brief).every((v) => txt(v) || typeof v === "number")
     )
       fail();
+    if (
+      lab.recipe != null &&
+      (typeof lab.recipe !== "object" ||
+        Array.isArray(lab.recipe) ||
+        !txt(lab.recipe.product) ||
+        Object.values(lab.recipe).some((v) => !txt(v) || v.length > 180))
+    )
+      fail();
     if (lab.workshop && !Array.isArray(lab.workshop.tasks)) fail();
     if (lab.index != null && !num(lab.index, 0, 4)) fail();
     if (lab.ref?.tint && !/^#[a-f0-9]{6}$/i.test(lab.ref.tint)) fail();
@@ -326,6 +334,10 @@ export async function loadProject(file) {
       if (
         !t ||
         !txt(t.text) ||
+        (t.point &&
+          (!Array.isArray(t.point) ||
+            t.point.length !== 2 ||
+            !t.point.every((x) => num(x, 0, 1)))) ||
         (t.rect && (!Array.isArray(t.rect) || t.rect.length !== 4))
       )
         fail();
