@@ -1,3 +1,5 @@
+import { useProofs, DraftList } from "./useProofs.jsx";
+import { rememberUse, confirmReview } from "./private.mjs";
 import { showcase } from "./demo.mjs";
 import { Hub } from "./Hub.jsx";
 import { revision } from "./workflow.mjs";
@@ -90,6 +92,19 @@ import {
 import { Workspace } from "./Canvas.jsx";
 import { Chat, Bloom } from "./Chat.jsx";
 
+import { createPortal } from "react-dom";
+function Notice({ text, modal }) {
+  const [target, put] = useState(null);
+  React.useLayoutEffect(() => {
+    put(document.querySelector("dialog[open]"));
+  }, [modal, text]);
+  const message = (
+    <div role="status" className="toast">
+      {text}
+    </div>
+  );
+  return target ? createPortal(message, target) : message;
+}
 function Studio({ initial, list }) {
   const [doc, update] = useState(initial),
     now = useRef(initial),
@@ -105,7 +120,7 @@ function Studio({ initial, list }) {
   const demo =
     !list.length && window.LINLEE_DEMO && initial.messages.at(-1)?.record;
   const [dialog, content] = useState(demo || null),
-    pending = useRef(null),
+    session = useRef({}),
     resume = useRef("");
   const [settings, options] = useState({});
   const [modal, display] = useState(demo ? "report" : list.length ? "" : "hub"),
@@ -137,9 +152,31 @@ function Studio({ initial, list }) {
     clearTimeout(timer.current);
     timer.current = setTimeout(() => notify(""), 2700);
   };
+  const proofs = useProofs({ doc, content, display, wait, controller, toast }),
+    { pending, showProof, settle: settleProof } = proofs;
+  const lastTrigger = useRef(null),
+    wasModal = useRef("");
+  const rememberFocus = (e) => {
+    if (!modal)
+      lastTrigger.current = e.target.closest(
+        'button,input,textarea,select,[tabindex="0"]',
+      );
+  };
+  React.useLayoutEffect(() => {
+    if (wasModal.current && !modal) {
+      const el = lastTrigger.current;
+      (el?.isConnected && !el.disabled
+        ? el
+        : document.querySelector(".hubOpen:not(:disabled),.project")
+      )?.focus({ preventScroll: true });
+    }
+    wasModal.current = modal;
+  }, [modal]);
   const close = () => {
     const next = resume.current;
     resume.current = "";
+    if (next === "hub" && hubPage === "director")
+      session.current.restore = true;
     display(next);
   };
   function profile(board, kind, next = "") {
@@ -152,18 +189,28 @@ function Studio({ initial, list }) {
     if (mode !== "director") setMode("director");
     display("setup");
   }
-  function studioBrief(text, source) {
+  function studioBrief(text, board, label, excluded) {
     if (busy || mask) return;
-    if (source) {
-      select(source.id);
-      attachRef(null);
-    } else select();
-    if (text) setDraft(text.slice(0, 4000));
-    options({ useSource: !!source, typeset: true });
+    select();
+    attachRef(null);
+    setDraft(text.slice(0, 4000));
+    options({
+      direction: { board, label },
+      excluded,
+      useSource: false,
+      typeset: true,
+    });
     setSide(true);
     setTab("chat");
     error("");
     setup();
+  }
+  function leaveSetup() {
+    if (settings.direction) {
+      session.current.restore = true;
+      setHubPage("director");
+      display("hub");
+    } else close();
   }
   const reuse = (text, board) => {
     if (busy || mask) return;
@@ -179,24 +226,17 @@ function Studio({ initial, list }) {
       display("setup");
     } else close();
   };
-  function showProof(data) {
-    return new Promise((resolve, reject) => {
-      pending.current = { resolve, reject };
-      content(data);
-      display("proof");
-      wait("等待确认出图指令…");
-    });
-  }
-  function settleProof(answer) {
-    const pendingProof = pending.current;
-    if (!pendingProof) return;
-    pending.current = null;
-    display("");
-    if (answer) pendingProof.resolve(answer);
-    else {
-      controller.current?.abort();
-      pendingProof.reject(Error("已取消出图"));
-      toast("已取消出图，保留原始需求");
+  async function resumeDraft(row) {
+    if (busy || mask) return;
+    try {
+      const data = await proofs.resume(row);
+      if (now.current.id !== doc.id || !document.querySelector(".draftRow"))
+        return;
+      setTab("chat");
+      setSide(true);
+      await send(data.choices, data);
+    } catch (e) {
+      toast(e.message);
     }
   }
   const select = (bid, lid) => {
@@ -248,6 +288,9 @@ function Studio({ initial, list }) {
   }
   function jump(d) {
     if (busy) return toast("请先停止当前请求。");
+    session.current = {};
+    resume.current = "";
+    setHubPage("director");
     setMask(null);
     setSel({});
     setDraft("");
@@ -643,12 +686,16 @@ function Studio({ initial, list }) {
       ]),
     ]);
   }
-  async function send(choices) {
+  async function send(choices, restored = null) {
+    const currentMode = restored?.mode ?? (mask ? "ink" : mode);
+    const target = restored
+      ? doc.boards.find((x) => x.id === restored.resume.boardId)
+      : b;
     if (busy || controller.current) return;
     if (!mask && mode === "director" && !choices) return setup();
-    const text = draft.trim();
+    const text = restored?.resume.text ?? draft.trim();
     if (!text) return toast("先描述想要的设计或改动");
-    if (!mask && mode !== "draw" && text.length > 4000)
+    if (!mask && currentMode !== "draw" && text.length > 4000)
       return toast("请把这次需求缩短到 4000 字内。");
     if (isKey(text)) {
       setDraft("");
@@ -657,7 +704,7 @@ function Studio({ initial, list }) {
     }
     if (mask && !mask.paths.length)
       return toast("先用笔刷涂出需要重绘的区域。");
-    if ((mask || mode !== "local") && !online) {
+    if ((mask || currentMode !== "local") && !online && !restored) {
       show("connect");
       return;
     }
@@ -667,37 +714,72 @@ function Studio({ initial, list }) {
     wait("正在排版…");
     error("");
     try {
-      const currentMode = mask ? "ink" : mode;
-      const task = newTask(currentMode, choices?.limit, choices?.autoFix);
+      const task =
+        restored?.task ??
+        newTask(currentMode, choices?.limit, choices?.autoFix);
       const out = await design({
         choices,
         task,
         proof: showProof,
+        restored,
+        recordUse: async (picks, label) => {
+          if (!picks.length) return;
+          try {
+            await rememberUse(
+              doc.id,
+              { director: "总监策划", auto: "智能创作", chat: "自由对话" }[
+                currentMode
+              ] +
+                " · " +
+                label,
+              picks,
+              task.id,
+            );
+          } catch {
+            toast("本机引用快照保存失败");
+          }
+        },
         doc,
-        board: b,
-        layer: l,
-        reference: attach,
+        board: target,
+        layer: restored ? null : l,
+        reference: restored ? null : attach,
         mask,
-        mode: mask ? "ink" : mode,
+        mode: currentMode,
         text,
-        quality,
-        ratio,
+        quality: restored?.quality ?? quality,
+        ratio: restored?.ratio ?? ratio,
         progress: wait,
         signal: active.signal,
       });
       if (active.signal.aborted && !out.retained) return;
       if (
         now.current.id !== doc.id ||
-        (out.board && now.current.boards.find((x) => x.id === b.id) !== b)
+        (out.board &&
+          now.current.boards.find((x) => x.id === target.id) !== target)
       )
         throw Error("原画板已更改，请重新提交。");
       let assets = { ...out.assets };
       if (out.item) assets[out.item.id] = out.item;
       const used =
-        !choices || (choices.useSource && !choices.librarySource)
+        !restored &&
+        (!choices ||
+          (choices.useSource && !choices.librarySource && !choices.composition))
           ? attach
           : null;
       if (used) assets[used.id] = used;
+      if (out.record && (out.record.memoryCount || restored?.plannedCount)) {
+        out.record.referenceId = task.id;
+        if (
+          currentMode === "director" &&
+          out.record.passes?.some((pass) => pass.review)
+        ) {
+          try {
+            await confirmReview(doc.id, task.id, choices.picks);
+          } catch {
+            toast("复核完成，本机参考记录未能同步");
+          }
+        }
+      }
       if (out.record)
         out.record.boardId = out.newBoards?.[0]?.id || out.board?.id;
       const conversation = [
@@ -722,10 +804,17 @@ function Studio({ initial, list }) {
         setMask(null);
         toast("重绘已添加，双击画板查看图层");
       }
-      setDraft("");
-      options({});
-      attachRef(null);
+      if (!restored || draft.trim() === text) {
+        setDraft("");
+        options({});
+        attachRef(null);
+      }
+      if (out.record && currentMode === "director")
+        session.current.excluded = [];
+      if (out.record)
+        proofs.remove(task.id).catch(() => toast("已出图，本机草稿未清理"));
     } catch (e) {
+      proofs.refresh();
       if (!active.signal.aborted) error(e.message || String(e));
     } finally {
       if (controller.current === active) {
@@ -772,13 +861,86 @@ function Studio({ initial, list }) {
       toast(e.message || String(e));
     }
   }
+  // AppKit and browser shortcuts share the same eligibility checks.
+  const available = () => {
+    if (
+      document.activeElement?.closest(
+        "input:not([type=checkbox],[type=radio],[type=file]),textarea,[contenteditable=true]",
+      )
+    )
+      return {
+        undo: () => document.execCommand("undo"),
+        redo: () => document.execCommand("redo"),
+      };
+    if (modal || busy || connecting) return {};
+    const viewTools = {
+      fit: doc.boards.length
+        ? () => view.current.fit(mask ? [b] : doc.boards)
+        : null,
+      zoomIn: () => view.current.zoom(1.2),
+      zoomOut: () => view.current.zoom(1 / 1.2),
+    };
+    if (mask)
+      return {
+        ...viewTools,
+        undo: mask.paths.length
+          ? () => setMask({ ...mask, paths: mask.paths.slice(0, -1) })
+          : null,
+      };
+    return {
+      ...viewTools,
+      settings: () => {
+        setHubPage("settings");
+        show("hub");
+      },
+      hub: () => show("hub"),
+      side: () => setSide(!side),
+      newProject: () => jump(project(false)),
+      projects: () => show("projects"),
+      open: () => pick("project"),
+      save: () => download(doc.boards, "project", 1),
+      export: doc.boards.length ? () => show("export") : null,
+      undo: past.current.length ? () => travel(true) : null,
+      redo: future.current.length ? () => travel(false) : null,
+      duplicate: b ? duplicate : null,
+    };
+  };
+  const lastMenu = useRef("");
+  React.useLayoutEffect(() => {
+    if (!window.LINLEE_DESKTOP) return;
+    const sync = () => {
+      const keys = Object.entries(available())
+        .filter(([, v]) => v)
+        .map(([k]) => k);
+      const token = keys.join();
+      if (lastMenu.current === token) return;
+      lastMenu.current = token;
+      native("commands", { keys }).catch(() => {
+        lastMenu.current = "";
+      });
+    };
+    window.studioCommand = (name) => {
+      const commands = available();
+      if (Object.hasOwn(commands, name)) commands[name]?.();
+    };
+    document.addEventListener("focusin", sync);
+    document.addEventListener("focusout", sync);
+    sync();
+    return () => {
+      delete window.studioCommand;
+      document.removeEventListener("focusin", sync);
+      document.removeEventListener("focusout", sync);
+    };
+  });
   useEffect(() => {
     const key = (e) => {
-      if (e.isComposing) return;
+      if (e.isComposing || e.defaultPrevented) return;
       const k = e.key.toLowerCase(),
         cmd = e.metaKey || e.ctrlKey;
       if (k === "escape") {
         if (modal === "hub" && document.querySelector(".hbusy")) return;
+        if (modal) e.preventDefault();
+        if (modal === "setup") return leaveSetup();
         if (modal === "proof") return settleProof();
         if (modal) close();
         else if (mask) setMask(null);
@@ -793,36 +955,27 @@ function Studio({ initial, list }) {
         e.target.closest?.("input,textarea,select,[contenteditable=true]")
       )
         return;
-      if (cmd && k === "z") {
-        e.preventDefault();
-        if (mask) {
-          setMask({ ...mask, paths: mask.paths.slice(0, -1) });
-          return;
-        }
-        travel(!e.shiftKey);
-        return;
-      }
-      if (k === "0") {
-        e.preventDefault();
-        view.current.fit(mask ? [b] : doc.boards);
-        return;
-      }
-      if (mask) return;
-      if (cmd) {
-        if (k === "d") {
+      if (cmd || k === "0") {
+        const name = {
+          0: "fit",
+          "-": "zoomOut",
+          "=": "zoomIn",
+          "+": "zoomIn",
+          ",": "settings",
+          s: "save",
+          e: "export",
+          z: e.shiftKey ? "redo" : "undo",
+          d: "duplicate",
+          o: "open",
+          n: "newProject",
+        }[k];
+        if (name && !e.altKey) {
           e.preventDefault();
-          duplicate();
-        }
-        if (k === "s") {
-          e.preventDefault();
-          download(doc.boards, "project", 1);
-        }
-        if (k === "e") {
-          e.preventDefault();
-          show("export");
+          available()[name]?.();
         }
         return;
       }
+      if (mask || busy) return;
       if (["delete", "backspace"].includes(k)) {
         e.preventDefault();
         remove();
@@ -924,7 +1077,11 @@ function Studio({ initial, list }) {
           e.target.files?.length && importFiles(e.target.files, purpose.current)
         }
       />
-      <header>
+      <header
+        inert={modal === "hub"}
+        onFocusCapture={rememberFocus}
+        onPointerDownCapture={rememberFocus}
+      >
         <button
           className="brand"
           aria-label="LINLEE Design Studio · 我的项目"
@@ -946,6 +1103,15 @@ function Studio({ initial, list }) {
         </button>
         <div
           className="saveStatus"
+          role="status"
+          data-state={saved}
+          aria-label={
+            saved === 1
+              ? "已保存在本机"
+              : saved === 0
+                ? "正在保存"
+                : "未保存，本机储存不可用，请导出工程"
+          }
           title={
             saved === 1
               ? "已自动保存在这台设备"
@@ -960,6 +1126,16 @@ function Studio({ initial, list }) {
           </span>
         </div>
         <span className="grow" />
+        {proofs.drafts.length > 0 && (
+          <button
+            type="button"
+            className="draftOpen"
+            disabled={!!busy || !!mask}
+            onClick={() => show("drafts")}
+          >
+            草稿 · {proofs.drafts.length}
+          </button>
+        )}
         <button
           className="hubOpen"
           disabled={!!busy || !!mask}
@@ -994,7 +1170,12 @@ function Studio({ initial, list }) {
           导出
         </button>
       </header>
-      <div className="base">
+      <div
+        className="base"
+        inert={modal === "hub"}
+        onFocusCapture={rememberFocus}
+        onPointerDownCapture={rememberFocus}
+      >
         <Workspace
           ref={view}
           {...{
@@ -1099,6 +1280,7 @@ function Studio({ initial, list }) {
             tab: hubPage,
             setTab: setHubPage,
             studioBrief,
+            session: session.current,
             profile: (board, kind) => profile(board, kind, "hub"),
           }}
         />
@@ -1207,7 +1389,7 @@ function Studio({ initial, list }) {
             setQuality,
             ratio,
             setRatio,
-            close,
+            close: leaveSetup,
             online,
             initial: settings,
           }}
@@ -1217,6 +1399,7 @@ function Studio({ initial, list }) {
               picks: undefined,
               history: undefined,
               librarySource: undefined,
+              composition: undefined,
             });
             send(opts);
           }}
@@ -1238,10 +1421,34 @@ function Studio({ initial, list }) {
           }}
         />
       )}
+      {modal === "drafts" && (
+        <DraftList
+          rows={proofs.drafts}
+          close={close}
+          online={online}
+          open={resumeDraft}
+          connect={() => {
+            resume.current = "drafts";
+            show("connect");
+          }}
+          remove={async (id) => {
+            try {
+              await proofs.remove(id);
+              if (proofs.drafts.length === 1) close();
+            } catch {
+              toast("删除失败，请重试");
+            }
+          }}
+        />
+      )}
       {modal === "proof" && (
         <Proof
           value={dialog}
-          reply={settleProof}
+          online={online}
+          save={proofs.save}
+          saveState={proofs.status}
+          discard={() => settleProof(null, true)}
+          reply={(answer) => online && settleProof(answer)}
           cancel={() => settleProof()}
         />
       )}
@@ -1405,7 +1612,7 @@ function Studio({ initial, list }) {
           </div>
         </Modal>
       )}
-      {note && <div className="toast">{note}</div>}
+      {note && <Notice text={note} modal={modal} />}
     </>
   );
 }

@@ -1,3 +1,4 @@
+import { References } from "./References.jsx";
 import React, { useState } from "react";
 import {
   BookmarkPlus,
@@ -298,6 +299,7 @@ export function TasteModal({ doc, target, close, toast, notify }) {
             {enabled.filter((t) => isRule(t.kind)).length} 品牌要求
           </div>
         </div>
+        <References project={doc.id} archive />
         {trends.length > 0 && (
           <div className="crPills">
             {trends.map(([label, count]) => (

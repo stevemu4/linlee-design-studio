@@ -198,9 +198,15 @@ export const Workspace = forwardRef(function Workspace(
       else setView({ ...v, x: v.x - e.deltaX, y: v.y - e.deltaY });
     };
     const key = (e) => {
+      if (e.code === "Space" && e.type === "keyup") return release();
       if (
         e.code !== "Space" ||
-        e.target.closest?.("input,textarea,select,dialog") ||
+        e.defaultPrevented ||
+        el.closest("[inert]") ||
+        document.querySelector("dialog[open]") ||
+        e.target.closest?.(
+          "input,textarea,select,dialog,button,summary,a,[contenteditable=true],[role=button]",
+        ) ||
         e.metaKey
       )
         return;
@@ -370,7 +376,10 @@ export const Workspace = forwardRef(function Workspace(
       }}
       onPointerMove={during}
       onPointerUp={end}
-      onPointerCancel={end}
+      onPointerCancel={() => {
+        drag.current = null;
+        setGhost(null);
+      }}
       onLostPointerCapture={end}
     >
       <div
@@ -423,6 +432,35 @@ export const Workspace = forwardRef(function Workspace(
               <div
                 className="paper"
                 data-board={b.name}
+                tabIndex={mask ? -1 : 0}
+                role="button"
+                aria-pressed={on}
+                aria-label={`画板 ${all.indexOf(b) + 1} · ${b.name} · ${b.w} × ${b.h}，按回车修改尺寸`}
+                onFocus={(e) => {
+                  if (!e.target.matches(":focus-visible")) return;
+                  const a = e.target.getBoundingClientRect(),
+                    v = host.current.getBoundingClientRect();
+                  if (
+                    a.right < v.left + 25 ||
+                    a.left > v.right - 25 ||
+                    a.bottom < v.top + 25 ||
+                    a.top > v.bottom - 25
+                  )
+                    fit([b]);
+                }}
+                onKeyDown={(e) => {
+                  if (mask || e.repeat || !["Enter", " "].includes(e.key))
+                    return;
+                  e.preventDefault();
+                  e.stopPropagation();
+                  if (e.key === " ") select(b.id);
+                  else {
+                    inspector(b.id);
+                    requestAnimationFrame(() =>
+                      document.querySelector(".sizeEdit input")?.focus(),
+                    );
+                  }
+                }}
                 onPointerDown={(e) => begin(e, b, "hit")}
                 onDoubleClick={(e) => dbl(e, b)}
               >

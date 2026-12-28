@@ -114,18 +114,57 @@ export function Icon({
     </button>
   );
 }
+export function cycleFocus(e) {
+  if (e.key !== "Tab" || e.defaultPrevented) return;
+  const root = e.currentTarget;
+  const items = Array.from(
+    root.querySelectorAll(
+      'a[href],button,input,textarea,select,summary,[tabindex="0"]',
+    ),
+  ).filter(
+    (el) =>
+      el.tabIndex >= 0 &&
+      !el.disabled &&
+      !el.closest("[inert]") &&
+      el.getClientRects().length &&
+      getComputedStyle(el).visibility !== "hidden",
+  );
+  if (!items.length) {
+    e.preventDefault();
+    return;
+  }
+  const idx = items.indexOf(document.activeElement);
+  if (idx < 0 || (e.shiftKey ? idx === 0 : idx === items.length - 1)) {
+    e.preventDefault();
+    items[e.shiftKey ? items.length - 1 : 0].focus();
+  }
+}
 export function Modal({ title, close, children, foot, width = 486 }) {
+  const ref = useRef();
+  React.useLayoutEffect(() => {
+    const root = ref.current;
+    root.showModal();
+    (
+      root.querySelector('[aria-label="总监需求"],[aria-label="最终提示词"]') ||
+      root.querySelector(".mhead button")
+    ).focus({ preventScroll: true });
+    return () => root.close();
+  }, []);
   return (
-    <div
+    <dialog
+      ref={ref}
       className="veil"
-      onMouseDown={(e) => e.target === e.currentTarget && close()}
+      aria-label={title}
+      onKeyDown={cycleFocus}
+      onCancel={(e) => e.preventDefault()}
+      onMouseDown={(e) => {
+        if (e.target === e.currentTarget) {
+          e.preventDefault();
+          close();
+        }
+      }}
     >
-      <section
-        className="modal"
-        role="dialog"
-        aria-label={title}
-        style={{ width }}
-      >
+      <section className="modal" aria-label={title} style={{ width }}>
         <div className="mhead">
           <strong>{title}</strong>
           <Icon i={X} label="关闭" onClick={close} />
@@ -133,7 +172,7 @@ export function Modal({ title, close, children, foot, width = 486 }) {
         <div className="mbody">{children}</div>
         {foot && <div className="mfoot">{foot}</div>}
       </section>
-    </div>
+    </dialog>
   );
 }
 export function SizeList({
@@ -442,7 +481,7 @@ export function ExportModal({ doc, source, close, onExport }) {
       {fmt === "project" ? (
         <p>
           保存全部画板、素材、图层和对话为 .linlee
-          文件，可以在项目菜单中重新导入。不会包含密钥。
+          文件，可从项目菜单重新导入。对话、提示词和成稿可能体现个人偏好，请在分享前检查。审美档案、引用快照和未完成的草稿保留在本机。
         </p>
       ) : (
         <>
@@ -634,6 +673,58 @@ export function Swatches({ color, change }) {
     </div>
   );
 }
+function BoardDimensions({ board, change }) {
+  const [w, setW] = useState(board.w),
+    [h, setH] = useState(board.h),
+    [vw, setVw] = useState(Math.round(board.vw));
+  const changed = Number(w) !== board.w || Number(h) !== board.h;
+  const valid =
+    !changed ||
+    ([w, h].every((n) => Number.isInteger(+n) && n >= 100 && n <= 4096) &&
+      Math.max(w / h, h / w) <= 5);
+  return (
+    <form
+      className="sizeEdit"
+      onSubmit={(e) => {
+        e.preventDefault();
+        if (!valid) return;
+        change({
+          w: Number(w),
+          h: Number(h),
+          vw: Number(vw) === Math.round(board.vw) ? board.vw : Number(vw),
+        });
+      }}
+    >
+      {[
+        [w, setW, "宽度"],
+        [h, setH, "高度"],
+        [vw, setVw, "画布显示宽度"],
+      ].map(([value, set, label], i) => (
+        <label key={label}>
+          {label}
+          <input
+            required
+            aria-label={i === 2 ? label : "画板" + label}
+            type="number"
+            step="1"
+            min={i === 2 ? 200 : 1}
+            max={i === 2 ? 5000 : 8192}
+            value={value}
+            onChange={(e) => set(e.target.value)}
+          />
+        </label>
+      ))}
+      <button className="soft" disabled={!valid}>
+        应用
+      </button>
+      {!valid && (
+        <small role="alert">
+          边长需为 100 至 4096 的整数，长宽比不超过 5 比 1。
+        </small>
+      )}
+    </form>
+  );
+}
 export function Inspector({
   board: b,
   current: l,
@@ -666,6 +757,13 @@ export function Inspector({
           {b.w} × {b.h}
         </small>
       </div>
+      {!l && (
+        <BoardDimensions
+          key={[b.id, b.w, b.h, b.vw].join("/")}
+          board={b}
+          change={editBoard}
+        />
+      )}
       {l && (
         <section>
           <div className="row">

@@ -164,9 +164,10 @@ const samples = ["原图", "重绘"]
     );
     assert.equal(await $(".brand span").textContent(), "Design Studio");
     await shot("home");
-    await btn("开始总监创作");
+    await $(".newBrief .proceed").click();
     assert((await field("总监需求").inputValue()).includes("参考方向"));
-    await btn("返回");
+    await btn("返回五案");
+    await $(".hub .back").click();
     await $(".mode").click();
     await shot("modes");
     await $('[data-mode="draw"]').click();
@@ -337,7 +338,7 @@ const samples = ["原图", "重绘"]
       if (scenario === "cancel") {
         await field("最终提示词").waitFor();
         assert(!(await calls())[0].text.includes("虚构配料"));
-        await btn("取消出图");
+        await btn("稍后继续");
         await $(".thinking").waitFor({ state: "detached" });
         assert.equal((await calls()).length, 1);
         break;
@@ -372,7 +373,7 @@ const samples = ["原图", "重绘"]
         document.querySelector(".project")?.textContent.includes("API 实测"),
       );
       assert.equal(await $(".paper").count(), 1);
-      console.log("2.0 API sample imported in 2.1 with original board");
+      console.log("2.0 API sample imported with original board");
     }
     assert.equal(errors.length, 0);
     console.log(

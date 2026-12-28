@@ -1,4 +1,12 @@
-import { mergeTaste, signalsFor, memoryText, shortlist } from "./taste.mjs";
+import { rememberUse } from "./private.mjs";
+import { contextFor } from "./direction.mjs";
+import {
+  mergeTaste,
+  selectionSummary,
+  memoryText,
+  shortlist,
+  lineFor,
+} from "./taste.mjs";
 import React, { useState, useMemo } from "react";
 import {
   ArrowRight,
@@ -273,12 +281,22 @@ export function Director() {
     toast,
     online,
     studioBrief,
+    session,
     profile,
   } = useH();
-  const cue = info.product + " " + info.goal;
-  const rec = recommend(info, signalsFor(mem, doc.id, cue));
+  const cue = contextFor(doc, info.product + " " + info.goal);
+  const pool = shortlist(mem, doc.id, cue);
+  const [excluded, omit] = useState(session.excluded || []),
+    [unfold, showRefs] = useState(false);
+  const selected = pool.picks.filter((t) => !excluded.includes(t.id));
+  const rec = recommend(info, selected);
+  const [lastSent, setLast] = useState(null);
   const [idx, pick] = useState(lab.index ?? rec),
-    [view, toggle] = useState("方向详情");
+    [view, setView] = useState(session.view || "方向详情");
+  const toggle = (v) => {
+    session.view = v;
+    setView(v);
+  };
   const i = idx,
     arr = directions(info, lab.customFor === info.product ? lab.custom : []),
     style = lab.ref?.active ? lab.ref.tint : undefined;
@@ -293,15 +311,50 @@ export function Director() {
   const tags = arr.map((d, k) => [k, letter(k) + " · " + d.tone]);
   const ref = lab.ref;
   const refImage = ref?.id && srcFor(ref.id, doc.assets);
+  const [sendRef, chooseRef] = useState(null);
+  const proposeWithImage = !!refImage && sendRef === ref.id;
+  const chosen = view === "融合创意" ? "融合方案" : letter(i) + " 案";
+  function proceed() {
+    session.top = document.querySelector(".hub .hscroll")?.scrollTop || 0;
+    session.view = view;
+    session.excluded = excluded;
+    setLab({ index: i });
+    studioBrief(
+      "为" +
+        info.product +
+        "设计一张上新主视觉。" +
+        info.goal +
+        "\n参考方向「" +
+        cur.concept.name +
+        "」，" +
+        cur.concept.insight +
+        "。摄影方向：" +
+        cur.concept.photography +
+        "。",
+      cur,
+      chosen,
+      excluded,
+    );
+  }
   async function expand() {
-    const text = await ask(
-      "围绕林里上市需求 " +
+    const { text } = await native("consult", {
+      text:
+        "以下资料为本次提案参考，优先执行林里规范与禁忌，个人偏好服从本次需求。\n" +
+        memoryText(selected) +
+        "\n" +
+        "围绕林里上市需求 " +
         JSON.stringify(strip(info)) +
         " 设计五套原创方案，按下列风格顺序逐个输出，每个方向有六个字段 name(短主题8字内)、insight(创意洞察)、claim(宣传句)、pack(包装创意)、social(社媒建议)、cost(成本和难度)，所有字段用中文字符串。只返回有5个对象的JSON数组，禁止虚构未提供的活动事实。风格为 " +
         arr.map((d) => d.tone).join("、") +
         "。只提炼参考图的光线或色调。",
-      refImage ? [await preview(refImage)] : [],
-    );
+      images: proposeWithImage ? [await preview(refImage)] : [],
+    });
+    try {
+      await rememberUse(doc.id, "五案提案 · " + info.product, selected);
+      setLast({ count: selected.length, image: proposeWithImage });
+    } catch {
+      toast("提案已返回，但本机引用记录保存失败");
+    }
     const parsed = JSON.parse(
       text.slice(text.indexOf("["), text.lastIndexOf("]") + 1),
     );
@@ -356,37 +409,71 @@ export function Director() {
   return (
     <>
       <div className="newBrief">
-        <div className="grow">
-          <b>创意总监模式</b>
-          <small>
-            沿用所选方向，也可以从一句需求开始。生成前能修改提示词。
-          </small>
-        </div>
-        <button onClick={() => profile(null)}>
-          审美档案 · {(mem.tastes || []).filter((t) => !t.paused).length}
-        </button>
+        <h1>创意总监</h1>
+        <span className="grow" />
         <button
-          className="cta"
-          onClick={() =>
-            studioBrief(
-              "为" +
-                info.product +
-                "设计一张上新主视觉。" +
-                info.goal +
-                "\n参考方向「" +
-                cur.concept.name +
-                "」，" +
-                cur.concept.insight +
-                "。摄影方向：" +
-                cur.concept.photography +
-                "。",
-            )
-          }
+          className="scopeBtn"
+          aria-expanded={unfold}
+          onClick={() => showRefs(!unfold)}
         >
-          <Sparkles size={15} />
-          开始总监创作
+          <span className="scopeCount">本次参考 · {selected.length}</span>
+          {selected.length > 0 && (
+            <span className="scopeNames">{selectionSummary(selected)}</span>
+          )}
+          <span>{unfold ? "收起" : "查看"}</span>
+        </button>
+        <button onClick={() => profile(null)}>审美档案</button>
+        <button className="cta proceed" onClick={proceed}>
+          <Sparkles size={16} />用{chosen}继续创作
         </button>
       </div>
+      {unfold && (
+        <section className="refPanel">
+          <div className="bar">
+            <strong>{selectionSummary(selected)}</strong>
+            <span className="grow" />
+            <button
+              onClick={() => {
+                session.excluded = [];
+                omit([]);
+              }}
+            >
+              恢复全部
+            </button>
+          </div>
+          <p>
+            勾选的文字用于本页推荐、AI
+            写五套提案及接下来的总监创作。样图需要另选。
+            {pool.total > pool.picks.length
+              ? "有 " + (pool.total - pool.picks.length) + " 条超出本次容量。"
+              : ""}
+          </p>
+          {!pool.picks.length && (
+            <p>
+              目前没有适用的记录，可在「审美档案」添加喜欢的光线或林里规范。
+            </p>
+          )}
+          {pool.picks.map((t) => (
+            <label key={t.id} className="crChoice">
+              <input
+                type="checkbox"
+                checked={!excluded.includes(t.id)}
+                onChange={() => {
+                  const next = excluded.includes(t.id)
+                    ? excluded.filter((x) => x !== t.id)
+                    : [...excluded, t.id];
+                  session.excluded = next;
+                  omit(next);
+                }}
+              />
+              <span>
+                {lineFor(t)}
+                <small>{t.why}</small>
+              </span>
+            </label>
+          ))}
+        </section>
+      )}
       <div className="briefBar">
         <div className="briefImage">
           <Asset id={info.asset} />
@@ -405,19 +492,45 @@ export function Director() {
         </div>
         <button onClick={() => open("brief")}>项目资料</button>
         <button
-          className="cta"
+          className="writeFive"
+          title={
+            online
+              ? "请求一次 AI 撰写五份文字提案，参考 " +
+                selected.length +
+                " 条记录" +
+                (proposeWithImage ? "和 1 张参考图" : "")
+              : "打开模型与费用"
+          }
           onClick={() =>
             online ? run(expand, "正在撰写五份提案…") : open("settings")
           }
         >
           <Sparkles size={15} />
-          {online ? "AI 生成五案" : "连接 AI"}
+          {online ? "AI 写五套提案" : "连接 AI"}
         </button>
       </div>
-      <div className="directorgrid">
+      {online && refImage && (
+        <label className="sendNote imageOpt">
+          <input
+            type="checkbox"
+            checked={proposeWithImage}
+            onChange={(e) => chooseRef(e.target.checked ? ref.id : null)}
+          />
+          写提案时同时发送情绪板参考图给 OpenAI{" "}
+          <Asset id={ref.id} className="mini" />
+        </label>
+      )}
+      {lastSent != null && (
+        <div role="status" className="sendNote">
+          已生成五套文字提案 · 已发送 {lastSent.count} 条文字参考、
+          {lastSent.image ? 1 : 0} 张图。可在审美档案查看引用记录。
+        </div>
+      )}
+      <div className="directorgrid" role="group" aria-label="五个设计方向">
         {arr.map((d, j) => (
           <button
             key={j}
+            aria-pressed={i === j}
             className={"dirTile " + (i === j ? "sel" : "")}
             onClick={() => {
               pick(j);
@@ -427,6 +540,11 @@ export function Director() {
           >
             <div className="kv">
               <Thumb board={boards[j]} />
+              {i === j && (
+                <span className="choiceTick">
+                  <Check size={14} strokeWidth={3} />
+                </span>
+              )}
               {rec === j && <span className="picked">建议先看</span>}
             </div>
             <div className="dirtxt">
@@ -446,9 +564,9 @@ export function Director() {
         />
         <div className="grow" />
         <button onClick={() => send(boards)}>五案加入画布</button>
-        <button className="cta" onClick={() => send([cur])}>
-          制作{view === "融合创意" ? "融合方案" : letter(i) + " 案"}
-          <ArrowRight size={15} />
+        <button className="addCurrent" onClick={() => send([cur])}>
+          {chosen}加入画布
+          <Plus size={15} />
         </button>
       </Bar>
       {view === "方向详情" ? (

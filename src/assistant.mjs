@@ -259,6 +259,8 @@ export async function design({
   signal,
   task,
   choices,
+  restored,
+  recordUse,
   proof,
 }) {
   const check = () => {
@@ -278,15 +280,18 @@ export async function design({
       signal,
       task,
       choices,
+      restored,
+      recordUse,
       proof,
     });
   }
-  const picked =
-    mode === "auto" || mode === "chat"
+  const picked = restored
+    ? restored.choices.picks
+    : mode === "auto" || mode === "chat"
       ? shortlist(memory, doc.id, contextFor(doc, text)).picks
       : [];
-  let step = { action: "draw", prompt: text, reply: "" };
-  if (!mask && (mode === "auto" || mode === "chat")) {
+  let step = restored?.plan ?? { action: "draw", prompt: text, reply: "" };
+  if (!restored && !mask && (mode === "auto" || mode === "chat")) {
     progress("正在分析需求与画面…");
     let context = reference
       ? await preview(reference.src)
@@ -321,6 +326,7 @@ export async function design({
       task,
     );
     check();
+    await recordUse?.(picked, step.headline || text.slice(0, 32));
     if (mode === "chat" || step.action === "chat") return { reply: step.reply };
   }
   if (mask) step = { action: "patch", prompt: text };
@@ -374,7 +380,12 @@ export async function design({
   };
   const edit = step.action === "patch" || step.action === "redraw";
   let maskCanvas;
-  if (edit) {
+  if (restored) {
+    params.image = restored.preview;
+    params.size = restored.ratio;
+    if (edit && (!board || JSON.stringify(board) !== restored.resume.original))
+      throw Error("原画板已更改，无法覆盖。请重新选择画板再创作。");
+  } else if (edit) {
     if (!board) throw Error("请选中要修改的画板。");
     const inputs = await paintInput(board, doc.assets, mask);
     const art = inputs.art;
@@ -395,19 +406,26 @@ export async function design({
     !mask &&
     (mode === "auto" || mode === "draw") &&
     proof &&
-    (mode === "auto" ? config().proof : config().quickProof)
+    (restored || (mode === "auto" ? config().proof : config().quickProof))
   ) {
-    const checked = await proof({
-      mode,
-      plan: step,
-      prompt: params.prompt,
-      task,
-      quality,
-      ratio: params.size,
-      choices: { picks: picked },
-      preview: params.image,
-      hasSource: !!params.image,
-    });
+    const checked = await proof(
+      restored ?? {
+        resume: {
+          text,
+          boardId: board?.id,
+          original: edit ? JSON.stringify(board) : undefined,
+        },
+        mode,
+        plan: step,
+        prompt: params.prompt,
+        task,
+        quality,
+        ratio: params.size,
+        choices: { picks: picked },
+        preview: params.image,
+        hasSource: !!params.image,
+      },
+    );
     check();
     params.prompt = checked.prompt;
   }

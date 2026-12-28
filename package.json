@@ -1,11 +1,13 @@
 {
   "name": "linlee-design-studio",
-  "version": "2.1.1",
+  "version": "2.2.0",
   "private": true,
   "scripts": {
     "build": "node build.cjs",
     "mac": "bash build-mac.sh",
     "test": "node --test tests/*.test.mjs",
+    "check:upgrade": "npm run build && node qa/upgrade.cjs",
+    "check:mac-ui": "bash build-mac.sh test && mkdir -p qa/run/upgrade && \"dist/LINLEE Design Studio-Test.app/Contents/MacOS/LINLEE Design Studio\" upgrade \"$PWD/qa/run/upgrade\"",
     "check:creation": "npm run build && node qa/creation.cjs",
     "check:native": "swiftc -swift-version 5 -parse-as-library -module-cache-path dist/swiftcache Mac/Direction.swift Mac/Models.swift tests/NativeDirection.swift -o dist/native-schema && ./dist/native-schema",
     "check:ui": "npm run build && node qa/check.cjs",

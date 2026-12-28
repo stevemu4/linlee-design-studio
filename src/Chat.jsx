@@ -288,13 +288,17 @@ export function Chat({
             {busy && (
               <>
                 <div className="ask">{draft}</div>
-                <div className="thinking">
+                <div className="thinking" role="status">
                   <LoaderCircle size={16} className="spin" />
                   {busy}
                 </div>
               </>
             )}
-            {warning && <div className="error">{warning}</div>}
+            {warning && (
+              <div className="error" role="alert">
+                {warning}
+              </div>
+            )}
           </div>
           <div className="chatfoot">
             {!mask && (
@@ -542,7 +546,7 @@ export function Chat({
                 </div>
               )}
             </div>
-            <button className="status" onClick={connect}>
+            <button className="status" aria-live="polite" onClick={connect}>
               <i className={online ? "online" : ""} />
               {online
                 ? "OpenAI 已连接 · API 按用量计费"

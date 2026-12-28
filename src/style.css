@@ -3,10 +3,17 @@
 }
 :root {
   --ink: #1a211e;
-  --muted: #7d8480;
+  --muted: #516158;
+  --sheet: #fff;
+  --error: #a33221;
+  --warn: #77480c;
+  --warning-bg: #fff1dd;
+  --action: #007436;
+  --ring: #1463b3;
+  --grid: #d8dcd9;
   --faint: #f4f6f5;
   --line: #e6e9e7;
-  --green: #008c42;
+  --green: #006d34;
   --mint: #e7f6ec;
   --bar: 64px;
   --panel: clamp(340px, 26.2vw, 396px);
@@ -20,7 +27,7 @@
     "Microsoft Yahei",
     sans-serif;
   color: var(--ink);
-  background: white;
+  background: var(--sheet);
 }
 body,
 html,
@@ -51,10 +58,7 @@ button {
   padding: 0;
   border-radius: 8px;
   white-space: nowrap;
-  transition:
-    background 0.15s,
-    box-shadow 0.15s,
-    opacity 0.15s;
+  transition: opacity 0.15s;
 }
 button:hover {
   background: #121c170b;
@@ -81,7 +85,7 @@ input,
 textarea {
   -webkit-user-select: text;
   user-select: text;
-  background: #fff;
+  background: var(--sheet);
   border: 1px solid var(--line);
   border-radius: 8px;
   min-width: 0;
@@ -93,7 +97,7 @@ textarea:focus {
 select {
   font-size: 13px;
   border: 1px solid var(--line);
-  background: #fafbfa;
+  background: var(--faint);
   padding: 6px;
   border-radius: 8px;
 }
@@ -149,7 +153,7 @@ em {
   height: 5px;
 }
 ::-webkit-scrollbar-thumb {
-  background: #d6dbd8;
+  background: var(--line);
   border-radius: 12px;
 }
 .icon {
@@ -157,7 +161,7 @@ em {
   height: 32px;
   padding: 0;
   flex-shrink: 0;
-  color: #46504a;
+  color: var(--muted);
   position: relative;
 }
 .icon.active {
@@ -166,7 +170,7 @@ em {
 }
 .icon:not(:disabled):hover {
   color: var(--ink);
-  background: #eff1ef;
+  background: var(--faint);
 }
 .primary,
 .soft,
@@ -182,17 +186,17 @@ em {
 }
 .primary {
   color: #fff;
-  background: #008b40;
-  border: 1px solid #04843e;
+  background: var(--action);
+  border: 1px solid var(--green);
   box-shadow: 0 1px 2px #11472414;
 }
 .primary:hover,
 .send:hover {
-  background: #007438 !important;
+  background: #005929 !important;
   color: #fff !important;
 }
 .soft {
-  background: white;
+  background: var(--sheet);
 }
 .chip {
   font-size: 12px;
@@ -211,7 +215,7 @@ header {
   align-items: center;
   padding: 0 22px 0 25px;
   gap: 9px;
-  border-bottom: 1px solid #e4e6e4;
+  border-bottom: 1px solid var(--line);
   position: relative;
   z-index: 5;
 }
@@ -227,7 +231,7 @@ header {
   padding: 3px 0;
 }
 .brand i {
-  background: #008e42;
+  background: var(--action);
   -webkit-mask: var(--logo) no-repeat center/contain;
   mask: var(--logo) no-repeat center/contain;
   width: 122px;
@@ -249,7 +253,7 @@ header em {
   gap: 9px;
 }
 .project svg {
-  color: #657069;
+  color: var(--muted);
 }
 .project span,
 .prjrow span,
@@ -263,7 +267,7 @@ header em {
   display: flex;
   align-items: center;
   gap: 5px;
-  color: #929995;
+  color: var(--muted);
   font-size: 11.5px;
   flex-shrink: 0;
 }
@@ -288,7 +292,7 @@ header em {
   flex: 1;
   overflow: hidden;
   min-width: 0;
-  background: #f6f7f6;
+  background: var(--faint);
   isolation: isolate;
 }
 .surface {
@@ -296,7 +300,11 @@ header em {
   inset: 0;
   overflow: hidden;
   touch-action: none;
-  background-image: radial-gradient(circle, #d8dcd9 0.84px, transparent 1px);
+  background-image: radial-gradient(
+    circle,
+    var(--grid) 0.84px,
+    transparent 1px
+  );
   background-size: 20px 20px;
 }
 .panning,
@@ -319,7 +327,7 @@ header em {
   display: flex;
   gap: 6px;
   align-items: center;
-  color: #515c55;
+  color: var(--muted);
   top: -28px;
   height: 23px;
   width: 100%;
@@ -331,7 +339,7 @@ header em {
   line-height: 1.15;
 }
 .bname svg {
-  color: #858d87;
+  color: var(--muted);
   width: 12px;
   height: 12px;
 }
@@ -339,7 +347,7 @@ header em {
   margin-left: auto;
   font-size: 11px;
   letter-spacing: 0.05px;
-  color: #8a928d;
+  color: var(--muted);
   font-weight: 400;
   font-variant-numeric: tabular-nums;
 }
@@ -348,7 +356,7 @@ header em {
   overflow: hidden;
   width: 100%;
   height: 100%;
-  background: #fff;
+  background: var(--sheet);
   box-shadow:
     0 3px 11px #2936270a,
     0 1px 2px #1f382016;
@@ -374,7 +382,7 @@ header em {
   z-index: 2;
 }
 .box.inner {
-  outline-color: #039f5e;
+  outline-color: var(--green);
   background: #00953a05;
   inset: auto;
 }
@@ -382,10 +390,21 @@ header em {
   position: absolute;
   transform: translate(-50%, -50%);
   pointer-events: auto;
-  background: white;
+  width: 26px;
+  height: 26px;
+  background: transparent;
+  touch-action: none;
+  display: grid;
+  place-items: center;
+}
+.box i::after {
+  content: "";
+  pointer-events: none;
   width: 9px;
   height: 9px;
-  border: 1.5px solid #079857;
+  box-sizing: border-box;
+  background: var(--sheet);
+  border: 1.5px solid var(--green);
   border-radius: 2px;
 }
 .dim {
@@ -407,7 +426,7 @@ header em {
   display: none;
   pointer-events: none;
   border-radius: 50%;
-  border: 1.5px solid white;
+  border: 1.5px solid var(--sheet);
   box-shadow: 0 0 1px 1px #0009;
 }
 .maskzone:hover i {
@@ -415,9 +434,9 @@ header em {
 }
 .float,
 .pop {
-  background: #fff;
+  background: var(--sheet);
   border-radius: 13px;
-  border: 1px solid #e4e8e4;
+  border: 1px solid var(--line);
   box-shadow: var(--shadow);
   padding: 4px;
   display: flex;
@@ -438,13 +457,13 @@ header em {
 .tools .icon {
   width: 37px;
   height: 37px;
-  color: #343e38;
+  color: var(--ink);
   border-radius: 10px;
 }
 .tools .active,
 .tools .active:hover {
-  background: #008e43 !important;
-  color: white !important;
+  background: var(--action) !important;
+  color: #fff !important;
 }
 .tools .active svg.lucide-mouse-pointer-2 {
   fill: white;
@@ -520,7 +539,7 @@ header em {
   gap: 12px;
   font-size: 17px;
   font-weight: 600;
-  background: #effff4ed;
+  background: var(--mint);
   border: 2px dashed var(--green);
   border-radius: 16px;
   color: var(--green);
@@ -546,7 +565,7 @@ header em {
   margin-bottom: 5px;
 }
 .welcome p {
-  color: #6b756d;
+  color: var(--muted);
   margin: 8px 0 22px;
 }
 .welcome .row {
@@ -555,11 +574,11 @@ header em {
 .welcome button,
 .choices button {
   flex-direction: column;
-  background: #fff;
+  background: var(--sheet);
   width: 106px;
   height: 90px;
   box-shadow: var(--shadow);
-  border: 1px solid #edefec;
+  border: 1px solid var(--line);
   font-weight: 500;
   font-size: 13px;
   gap: 12px;
@@ -573,8 +592,8 @@ header em {
 .side {
   width: var(--panel);
   flex: none;
-  border-left: 1px solid #e3e7e4;
-  background: white;
+  border-left: 1px solid var(--line);
+  background: var(--sheet);
   display: flex;
   flex-direction: column;
   min-width: 0;
@@ -590,12 +609,12 @@ header em {
   align-items: center;
   min-height: 56px;
   padding: 0 14px 0 20px;
-  border-bottom: 1px solid #ecefeb;
+  border-bottom: 1px solid var(--line);
 }
 .sidehead button:not(.icon) {
   position: relative;
   height: 56px;
-  color: #858b88;
+  color: var(--muted);
   padding: 0 3px;
   font-size: 14px;
   font-weight: 500;
@@ -604,10 +623,10 @@ header em {
 }
 .sidehead button:not(.icon):hover {
   background: none;
-  color: #14251b;
+  color: var(--green);
 }
 .sidehead .on:not(.icon) {
-  color: #18231c;
+  color: var(--ink);
   font-weight: 600;
 }
 .sidehead .on:after {
@@ -616,13 +635,13 @@ header em {
   bottom: 0;
   left: 2px;
   right: 2px;
-  background: #159852;
+  background: var(--action);
   height: 2px;
   border-radius: 2px 2px 0 0;
 }
 .sidehead .icon,
 .composeTools .icon {
-  color: #5c665f;
+  color: var(--muted);
 }
 .sidehead .icon {
   width: 29px;
@@ -650,10 +669,10 @@ header em {
   margin: 0 0 23px auto;
   padding: 12px 15px;
   border-radius: 15px 15px 4px 15px;
-  background: #f2f4f3;
+  background: var(--faint);
   width: fit-content;
   max-width: 92%;
-  color: #27322b;
+  color: var(--ink);
 }
 .ask img {
   width: 48px;
@@ -681,7 +700,7 @@ header em {
   border-radius: 50%;
   position: relative;
   overflow: hidden;
-  background: #14884a;
+  background: var(--action);
 }
 .ava img {
   position: absolute;
@@ -691,15 +710,15 @@ header em {
   left: -17%;
 }
 .demo {
-  color: #8e9590;
-  background: #f3f5f4;
+  color: var(--muted);
+  background: var(--faint);
   font-size: 10px;
   font-weight: 500;
   border-radius: 5px;
   padding: 3px 6px;
 }
 .reply {
-  color: #3a443e;
+  color: var(--ink);
 }
 .palette {
   display: flex;
@@ -713,7 +732,7 @@ header em {
   border: 1px solid #00000006;
 }
 .results {
-  border: 1px solid #e3e8e4;
+  border: 1px solid var(--line);
   border-radius: 14px;
   overflow: hidden;
   margin-top: 16px;
@@ -722,11 +741,11 @@ header em {
 .cap {
   height: 43px;
   gap: 7px;
-  color: #373e39;
+  color: var(--ink);
   padding: 0 4px;
   font-size: 13px;
   font-weight: 550;
-  border-bottom: 1px solid #eef0ef;
+  border-bottom: 1px solid var(--line);
   margin-bottom: 3px;
 }
 .cap > svg {
@@ -735,7 +754,7 @@ header em {
 .cap button {
   width: 23px;
   height: 23px;
-  color: #778179;
+  color: var(--muted);
 }
 .result {
   display: flex;
@@ -754,7 +773,7 @@ header em {
   place-items: center;
   overflow: hidden;
   border-radius: 7px;
-  background: #f2f3ef;
+  background: var(--faint);
   flex-shrink: 0;
 }
 .result canvas {
@@ -767,10 +786,10 @@ header em {
 .result small {
   font-size: 11.5px;
   font-variant-numeric: tabular-nums;
-  color: #909793;
+  color: var(--muted);
 }
 .result > svg {
-  color: #939c95;
+  color: var(--muted);
   margin-right: 3px;
 }
 .result > span {
@@ -780,7 +799,7 @@ header em {
 .chatfoot {
   padding: 8px 16px 10px;
   position: relative;
-  background: #fff;
+  background: var(--sheet);
 }
 .suggest {
   display: flex;
@@ -792,32 +811,32 @@ header em {
   flex: 1;
   font-size: 12px;
   height: 31px;
-  border: 1px solid #e4e9e6;
+  border: 1px solid var(--line);
   font-weight: 450;
-  color: #414c45;
+  color: var(--muted);
   gap: 5px;
   border-radius: 9px;
 }
 .suggest svg {
   width: 14px;
   height: 14px;
-  color: #58685d;
+  color: var(--green);
 }
 .suggest button:hover,
 .mode:hover {
-  background: #f3faf4;
+  background: var(--faint);
   color: var(--green);
 }
 .composer {
   position: relative;
   padding: 13px 10px 10px;
   border-radius: 17px;
-  border: 1px solid #d5dcd6;
-  background: white;
+  border: 1px solid var(--line);
+  background: var(--sheet);
   box-shadow: 0 2px 9px #14462909;
 }
 .composer:focus-within {
-  border-color: #6ab389;
+  border-color: var(--green);
   box-shadow:
     0 1px 4px #09863a0a,
     0 0 0 3px #04863509;
@@ -836,28 +855,28 @@ header em {
   font-size: 13.5px;
 }
 ::placeholder {
-  color: #999f9b;
+  color: var(--muted);
 }
 .composeTools {
   gap: 5px;
   margin-top: 6px;
 }
 .composeTools .plus {
-  border: 1px solid #e6e9e7;
+  border: 1px solid var(--line);
   border-radius: 50%;
   width: 30px;
   height: 30px;
-  color: #25382b;
+  color: var(--green);
 }
 .mode {
   padding: 6px 6px;
   font-size: 12.5px;
   font-weight: 500;
-  color: #525c56;
+  color: var(--muted);
 }
 .composeTools .send {
-  background: #008e43;
-  color: white;
+  background: var(--action);
+  color: #fff;
   border-radius: 50%;
   height: 33px;
   width: 33px;
@@ -867,7 +886,7 @@ header em {
 }
 .status {
   font-size: 11px;
-  color: #87908a;
+  color: var(--muted);
   margin: 8px auto 0;
   height: 21px;
   display: flex;
@@ -881,10 +900,10 @@ header em {
   background: #aeb8b2;
 }
 .status i.online {
-  background: #10b550;
+  background: var(--action);
 }
 .chosenTarget {
-  background: #f2f5f2;
+  background: var(--faint);
   font-size: 11.5px;
   gap: 6px;
   border-radius: 6px;
@@ -966,7 +985,7 @@ header em {
   font-size: 19px;
 }
 .chatTip p {
-  color: #78817a;
+  color: var(--muted);
   font-size: 14px;
   margin: 0 0 22px;
 }
@@ -984,8 +1003,8 @@ header em {
 }
 .error {
   font-size: 12.5px;
-  color: #9e4e19;
-  background: #fff7e8;
+  color: var(--error);
+  background: var(--faint);
   border-radius: 8px;
   padding: 10px 12px;
   line-height: 1.7;

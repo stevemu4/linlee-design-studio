@@ -1,26 +1,26 @@
 .hubOpen {
   padding: 10px 14px;
   font-weight: 600;
-  background: #e6f5eb;
-  color: #008340;
+  background: var(--mint);
+  color: var(--green);
   border-radius: 11px;
   flex-shrink: 0;
 }
 .hubOpen:hover {
-  background: #d6efdf;
+  background: var(--mint);
 }
 .hub {
   position: fixed;
   inset: 0;
   z-index: 44;
   display: flex;
-  background: #f6f7f5;
+  background: var(--faint);
   font-size: 13px;
   letter-spacing: 0.03px;
-  --g: #008941;
-  --hair: #e2e6e1;
-  --ink2: #65716a;
-  color: #19251c;
+  --g: var(--action);
+  --hair: var(--line);
+  --ink2: var(--muted);
+  color: var(--ink);
   line-height: 1.55;
 }
 .hub * {
@@ -53,25 +53,23 @@
 .hub button {
   padding: 8px 13px;
   border: 1px solid var(--hair);
-  background: white;
+  background: var(--sheet);
   min-height: 35px;
   font-size: 13px;
   font-weight: 510;
   border-radius: 9px;
   line-height: 1.3;
   letter-spacing: 0.05px;
-  transition:
-    background 0.16s,
-    box-shadow 0.16s;
+  transition: opacity 0.16s;
 }
 .hub button:hover {
-  background: #f1f5f0;
+  background: var(--faint);
 }
 .hub button.on,
 .hub button.on:hover {
-  border-color: #b9e3ca;
-  background: #e6f6eb;
-  color: #057339;
+  border-color: var(--line);
+  background: var(--mint);
+  color: var(--green);
 }
 .hub .cta {
   background: var(--g);
@@ -79,7 +77,7 @@
   border-color: transparent;
 }
 .hub .cta:hover {
-  background: #006b33;
+  background: #005929;
 }
 .hub .bar {
   display: flex;
@@ -99,7 +97,7 @@
   flex: none;
   display: flex;
   flex-direction: column;
-  background: #fff;
+  background: var(--sheet);
   border-right: 1px solid var(--hair);
 }
 .hlogo {
@@ -135,11 +133,11 @@
   font-weight: 460;
   margin-bottom: 2px;
   min-height: clamp(32px, 4.05vh, 42px);
-  color: #37463d;
+  color: var(--ink);
 }
 .hubNav button.active {
-  background: #e8f6ec;
-  color: #007a36;
+  background: var(--mint);
+  color: var(--green);
   font-weight: 630;
 }
 .hub .hubNav .back {
@@ -151,7 +149,7 @@
 }
 .back span {
   margin-left: auto;
-  background: #edf1ed;
+  background: var(--faint);
   border-radius: 6px;
   font-size: 11px;
   padding: 3px 6px;
@@ -160,7 +158,7 @@
   font-size: 11px;
   font-weight: 550;
   letter-spacing: 0.7px;
-  color: #859089;
+  color: var(--muted);
   margin: 14px 0 5px 13px;
 }
 .hmain {
@@ -172,7 +170,7 @@
 .htop {
   height: 55px;
   flex: none;
-  background: white;
+  background: var(--sheet);
   border-bottom: 1px solid var(--hair);
   display: flex;
   align-items: center;
@@ -181,23 +179,23 @@
 }
 .crumb {
   font-size: 13px;
-  color: #768079;
+  color: var(--muted);
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 .crumb b {
-  color: #26352c;
+  color: var(--green);
   font-weight: 500;
 }
 .crumb span {
   margin: 0 10px;
-  color: #c5cbc6;
+  color: var(--muted);
 }
 .hub .quiet,
 .hub .hclose {
   border: none;
-  color: #526357;
+  color: var(--green);
 }
 .hub .hclose {
   padding: 7px;
@@ -244,7 +242,7 @@
   display: flex;
   flex-flow: column;
   gap: 14px;
-  background: white;
+  background: var(--sheet);
   border: 1px solid var(--hair);
   border-radius: 15px;
   padding: 19px;
@@ -255,7 +253,7 @@
   font-weight: 620;
 }
 .hub .tag {
-  background: #edf5ee;
+  background: var(--faint);
   border-radius: 6px;
   padding: 4px 8px;
   display: inline-flex;
@@ -263,7 +261,7 @@
   gap: 5px;
   font-size: 12px;
   line-height: 1.5;
-  color: #207448;
+  color: var(--green);
 }
 .hub .hf {
   display: flex;
@@ -272,7 +270,7 @@
 }
 .hf span {
   font-size: 12px;
-  color: #647166;
+  color: var(--muted);
   font-weight: 510;
 }
 .hub .hf input:not([type="range"]),
@@ -283,14 +281,14 @@
   min-height: 37px;
   line-height: 1.4;
   border-radius: 8px;
-  background: #fff;
+  background: var(--sheet);
   max-width: 100%;
-  border: 1px solid #dfe4df;
+  border: 1px solid var(--line);
 }
 .hub .hf input:focus,
 .hub .hf textarea:focus,
 .hub select:focus {
-  border-color: #76bc8e;
+  border-color: var(--green);
 }
 .hf textarea {
   resize: vertical;
@@ -327,7 +325,7 @@
   margin-bottom: 1px;
 }
 .briefImage {
-  background: #fff0ea;
+  background: var(--faint);
   border-radius: 9px;
   width: 61px;
   height: 61px;
@@ -384,23 +382,20 @@
   display: block;
   text-align: left;
   overflow: hidden;
-  border: 1px solid #e1e4df;
+  border: 1px solid var(--line);
   border-radius: 14px;
-  background: #fff;
+  background: var(--sheet);
   padding: 0;
   white-space: normal;
   box-shadow: 0 2px 5px #17281805;
-  transition:
-    transform 0.15s,
-    box-shadow 0.15s;
+  transition: none;
 }
 .hub .dirTile:hover {
-  transform: translateY(-2px);
   box-shadow: 0 4px 15px #17281812;
 }
 .hub .dirTile.sel {
   box-shadow: 0 0 0 2px var(--g);
-  border-color: #fff;
+  border-color: var(--sheet);
 }
 .dirtxt {
   padding: 12px 13px;
@@ -433,8 +428,8 @@
   left: 9px;
   border-radius: 6px;
   padding: 5px 8px;
-  background: #fff;
-  color: #007f3c;
+  background: var(--sheet);
+  color: var(--green);
   font-size: 11px;
   font-weight: 620;
   box-shadow: 0 1px 5px #15291712;
@@ -446,20 +441,20 @@
 }
 .tip,
 .answer {
-  background: #f2f7f1;
+  background: var(--faint);
   padding: 13px 14px;
-  color: #36563e;
+  color: var(--green);
   border-radius: 9px;
   line-height: 1.75;
   white-space: pre-wrap;
   overflow-wrap: anywhere;
 }
 .answer {
-  background: #f2f5ef;
-  color: #304935;
+  background: var(--faint);
+  color: var(--green);
 }
 .hbody > .answer {
-  background: white;
+  background: var(--sheet);
   border: 1px solid var(--hair);
   padding: 17px;
 }
@@ -475,7 +470,7 @@
   width: 100%;
   aspect-ratio: 1/1;
   object-fit: cover;
-  background: #f7f4e3;
+  background: var(--faint);
 }
 .mood img:last-child,
 .mood canvas:last-child {
@@ -510,7 +505,7 @@
   display: grid;
   grid-template-columns: 1fr 1.5fr 1.25fr 1fr;
   gap: 18px;
-  border-top: 1px solid #eee;
+  border-top: 1px solid var(--line);
   padding: 12px 0;
 }
 .scrollList {
@@ -562,7 +557,7 @@
   align-items: center;
   justify-content: center;
   aspect-ratio: 1.22;
-  background: #f1f3ef;
+  background: var(--faint);
   border-radius: 8px;
   border: none;
   overflow: hidden;
@@ -577,8 +572,8 @@
   top: 0;
   z-index: 2;
   border-style: dashed;
-  border-color: #86c39c;
-  background: #f2fff5;
+  border-color: var(--green);
+  background: var(--mint);
   box-shadow: 0 2px 6px #101e1211;
   padding: 12px;
 }
@@ -645,7 +640,7 @@
 .mockstage,
 .versionView,
 .devicePane {
-  background: #eaece8;
+  background: var(--faint);
   border-radius: 15px;
   position: relative;
   overflow: hidden;
@@ -694,12 +689,12 @@
   position: absolute;
   bottom: 16px;
   font-size: 12px;
-  color: #65716a;
+  color: var(--muted);
 }
 .die {
   position: relative;
   margin: 0 auto;
-  background: #f5f4ed;
+  background: var(--faint);
 }
 .die img,
 .die canvas {
@@ -714,7 +709,7 @@
 }
 .hub .devicePane {
   padding: 20px;
-  background: #e6eae6;
+  background: var(--faint);
 }
 .phone {
   width: 340px;
@@ -723,7 +718,7 @@
   overflow: auto;
   border: 8px solid #1d231f;
   border-radius: 33px;
-  background: #fff;
+  background: var(--sheet);
   box-shadow: 0 12px 17px #192c1814;
 }
 .phoneTitle {
@@ -731,20 +726,20 @@
   top: 0;
   padding: 16px;
   text-align: center;
-  background: white;
+  background: var(--sheet);
   font-size: 13px;
   font-weight: 550;
 }
 .feeditems {
   padding: 7px;
-  background: #f4f5f5;
+  background: var(--faint);
   display: grid;
   grid-template-columns: 1fr 1fr;
   gap: 7px;
 }
 .feedcard {
   overflow: hidden;
-  background: white;
+  background: var(--sheet);
   border-radius: 9px;
 }
 .feedcard > div {
@@ -776,23 +771,23 @@
   border-radius: 8px;
 }
 .feedcard strong {
-  color: #ed5617;
+  color: var(--error);
 }
 .feedcard i {
-  background: #fed04f;
+  background: var(--warning-bg);
   padding: 1px 6px;
   border-radius: 5px;
   font-style: normal;
 }
 .auditArt {
   height: 260px;
-  background: #f0f3ef;
+  background: var(--faint);
   border-radius: 10px;
   overflow: hidden;
 }
 .auditLine,
 .comment {
-  border-top: 1px solid #e8ebe6;
+  border-top: 1px solid var(--line);
   padding: 10px 0 0;
 }
 .auditLine p,
@@ -822,7 +817,7 @@
   top: 0;
   bottom: 0;
   width: 2px;
-  background: white;
+  background: var(--sheet);
   box-shadow: 0 0 4px #0005;
 }
 .noteRect {
@@ -835,7 +830,7 @@
 .metric {
   border-radius: 9px;
   padding: 13px;
-  background: #eff6ed;
+  background: var(--faint);
 }
 .metric strong {
   font-size: 22px;
@@ -860,7 +855,7 @@
   z-index: 20;
 }
 .hbusy .bar {
-  background: white;
+  background: var(--sheet);
   border-radius: 15px;
   box-shadow: 0 8px 22px #091c1920;
   padding: 26px;

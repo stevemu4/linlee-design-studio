@@ -4,8 +4,22 @@ import WebKit
 
 @MainActor
 final class Studio: NSObject, NSApplicationDelegate, WKScriptMessageHandlerWithReply, WKUIDelegate,
-  WKNavigationDelegate, NSWindowDelegate
+  WKNavigationDelegate, NSWindowDelegate, NSMenuItemValidation
 {
+  private var enabledCommands = Set<String>()
+  private var displayPreferences: String {
+    let ws = NSWorkspace.shared
+    return """
+    Object.assign(document.documentElement.dataset, {
+      transparency: '\(ws.accessibilityDisplayShouldReduceTransparency ? "reduce" : "normal")',
+      contrast: '\(ws.accessibilityDisplayShouldIncreaseContrast ? "more" : "normal")',
+      motion: '\(ws.accessibilityDisplayShouldReduceMotion ? "reduce" : "normal")'
+    }); void 0
+    """
+  }
+  @objc private func displayChanged(_ note: Notification) {
+    web.evaluateJavaScript(displayPreferences)
+  }
   var window: NSWindow!
   var web: WKWebView!
   var job: Task<Void, Never>?
@@ -17,6 +31,13 @@ final class Studio: NSObject, NSApplicationDelegate, WKScriptMessageHandlerWithR
     let cfg = WKWebViewConfiguration()
     cfg.userContentController.addScriptMessageHandler(self, contentWorld: .page, name: "studio")
     cfg.preferences.javaScriptCanOpenWindowsAutomatically = false
+    cfg.preferences.tabFocusesLinks = true
+    cfg.userContentController.addUserScript(WKUserScript(
+      source: "window.LINLEE_DESKTOP = true;", injectionTime: .atDocumentStart, forMainFrameOnly: true))
+    cfg.userContentController.addUserScript(WKUserScript(
+      source: displayPreferences, injectionTime: .atDocumentEnd, forMainFrameOnly: true))
+    NSWorkspace.shared.notificationCenter.addObserver(self, selector: #selector(displayChanged(_:)),
+      name: NSWorkspace.accessibilityDisplayOptionsDidChangeNotification, object: nil)
     #if STUDIO_TEST
       cfg.websiteDataStore = .nonPersistent()
     #endif
@@ -36,8 +57,9 @@ final class Studio: NSObject, NSApplicationDelegate, WKScriptMessageHandlerWithR
     window.title = appName
     window.isReleasedWhenClosed = false
     window.center()
-    window.setFrameAutosaveName("LINLEEStudioMain2")
-    window.appearance = NSAppearance(named: .aqua)
+    #if !STUDIO_TEST
+      window.setFrameAutosaveName("LINLEEStudioMain2")
+    #endif
     buildMenu()
     home = Bundle.main.url(forResource: "index", withExtension: "html")!
     web.loadFileURL(home, allowingReadAccessTo: home)
@@ -51,6 +73,15 @@ final class Studio: NSObject, NSApplicationDelegate, WKScriptMessageHandlerWithR
     job?.cancel()
     api.clear()
   }
+  func validateMenuItem(_ item: NSMenuItem) -> Bool {
+    guard let command = item.representedObject as? String else { return true }
+    return window.attachedSheet == nil && enabledCommands.contains(command)
+  }
+  @objc private func performCommand(_ sender: NSMenuItem) {
+    guard validateMenuItem(sender), let command = sender.representedObject as? String else { return }
+    web.callAsyncJavaScript("window.studioCommand?.(name)", arguments: ["name": command],
+      in: nil, in: .page, completionHandler: nil)
+  }
   func buildMenu() {
     let bar = NSMenu()
     func menu(_ title: String) -> NSMenu {
@@ -59,22 +90,49 @@ final class Studio: NSObject, NSApplicationDelegate, WKScriptMessageHandlerWithR
       item.submenu = m
       return m
     }
+    func add(_ menu: NSMenu, _ title: String, _ key: String, _ name: String,
+             _ modifiers: NSEvent.ModifierFlags = .command) {
+      let item = menu.addItem(withTitle: title, action: #selector(performCommand(_:)), keyEquivalent: key)
+      item.target = self
+      item.representedObject = name
+      item.keyEquivalentModifierMask = modifiers
+    }
     let app = menu(appName)
     app.addItem(
       withTitle: "关于 \(appName)",
       action: #selector(NSApplication.orderFrontStandardAboutPanel(_:)), keyEquivalent: "")
+    app.addItem(.separator())
+    add(app, "设置…", ",", "settings")
     app.addItem(.separator())
     app.addItem(
       withTitle: "隐藏 \(appName)", action: #selector(NSApplication.hide(_:)), keyEquivalent: "h")
     app.addItem(
       withTitle: "退出 \(appName)", action: #selector(NSApplication.terminate(_:)),
       keyEquivalent: "q")
+    let file = menu("文件")
+    add(file, "新建空白项目", "n", "newProject")
+    add(file, "我的项目…", "O", "projects", [.command, .shift])
+    add(file, "打开工程…", "o", "open")
+    file.addItem(.separator())
+    add(file, "保存工程副本…", "s", "save")
+    add(file, "导出设计…", "e", "export")
     let edit = menu("编辑")
+    add(edit, "撤销", "z", "undo")
+    add(edit, "重做", "Z", "redo", [.command, .shift])
+    add(edit, "复制画板或图层", "d", "duplicate")
+    edit.addItem(.separator())
     for (t, a, k) in [
       ("剪切", "cut:", "x"), ("拷贝", "copy:", "c"), ("粘贴", "paste:", "v"), ("全选", "selectAll:", "a"),
     ] {
       edit.addItem(withTitle: t, action: Selector(a), keyEquivalent: k)
     }
+    let view = menu("显示")
+    add(view, "创意中心", "1", "hub")
+    add(view, "切换侧栏", "s", "side", [.command, .control])
+    view.addItem(.separator())
+    add(view, "放大", "=", "zoomIn")
+    add(view, "缩小", "-", "zoomOut")
+    add(view, "适合窗口", "0", "fit")
     let wn = menu("窗口")
     wn.addItem(
       withTitle: "最小化", action: #selector(NSWindow.performMiniaturize(_:)), keyEquivalent: "m")
@@ -167,6 +225,10 @@ final class Studio: NSObject, NSApplicationDelegate, WKScriptMessageHandlerWithR
       return
     }
     switch op {
+    case "commands":
+      enabledCommands = Set(params["keys"] as? [String] ?? [])
+      reply([:], nil)
+      return
     case "save":
       save(params, reply: reply)
       return
@@ -231,6 +293,10 @@ final class Studio: NSObject, NSApplicationDelegate, WKScriptMessageHandlerWithR
   }
   #if STUDIO_TEST
     func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
+      if CommandLine.arguments.dropFirst().first == "upgrade" {
+        runStudioUI()
+        return
+      }
       DispatchQueue.main.asyncAfter(deadline: .now() + 0.75) {
         if CommandLine.arguments.dropFirst().first == "creation" {
           webView.evaluateJavaScript("document.querySelector('.newBrief .cta')?.click()")

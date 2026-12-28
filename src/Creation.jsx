@@ -1,3 +1,4 @@
+import { References } from "./References.jsx";
 import React, { useState } from "react";
 import {
   ArrowRight,
@@ -26,7 +27,13 @@ import {
 } from "./engine.mjs";
 import { baseAssets } from "./scene.mjs";
 import { modeNames } from "./assistant.mjs";
-import { clean, lineFor, shortlist, badKey } from "./taste.mjs";
+import {
+  clean,
+  lineFor,
+  shortlist,
+  badKey,
+  selectionSummary,
+} from "./taste.mjs";
 import {
   contextFor,
   planCounts,
@@ -203,6 +210,7 @@ export function DirectorSetup({
   taste,
   initial = {},
 }) {
+  const direction = initial.direction;
   const [excluded, omit] = useState(initial.excluded || []),
     [visual, pin] = useState(initial.visual || []),
     [typeset, layout] = useState(
@@ -246,6 +254,7 @@ export function DirectorSetup({
   const quote = estimate(...counts),
     brief = projectContext(doc);
   const opts = {
+    direction,
     visual: refs,
     excluded,
     typeset,
@@ -272,12 +281,14 @@ export function DirectorSetup({
           <div className="crSum">
             最多 {counts[0] + counts[1]} 次请求 · {quote.label}
             <small>
-              {counts[0]} 次策划与复核，{counts[1]} 次图像
+              策划发给 OpenAI · 需求、项目资料、最近 8 条对话、{picks.length}{" "}
+              条参考、{refs.length + Number(!!(librarySource || useSource))}{" "}
+              张图
             </small>
           </div>
           <span className="grow" />
           <button className="soft" onClick={close}>
-            返回
+            {direction ? "返回五案" : "返回"}
           </button>
           {online ? (
             <button
@@ -286,6 +297,7 @@ export function DirectorSetup({
               onClick={() =>
                 start({
                   ...opts,
+                  composition: direction?.board,
                   picks,
                   history,
                   librarySource,
@@ -323,6 +335,34 @@ export function DirectorSetup({
                 <summary>已带入上市资料 · {brief.product || doc.name}</summary>
                 <p>{Object.values(brief).join("　")}</p>
               </details>
+            )}
+            {direction && (
+              <div className="crSource fromIdea">
+                <Pic b={direction.board} assets={doc.assets} max={136} />
+                <span className="grow">
+                  <b>
+                    {direction.label} · {direction.board.concept.name}
+                  </b>
+                  <small>
+                    {librarySource
+                      ? "仅沿用方向文字，主图使用所选素材"
+                      : useSource
+                        ? "构图预览将发送给策划、出图和复核"
+                        : "仅沿用文字方向，不发送方案图"}
+                  </small>
+                </span>
+                <label className="crChoice">
+                  <input
+                    type="checkbox"
+                    checked={useSource && !librarySource}
+                    onChange={(e) => {
+                      use(e.target.checked);
+                      selectSource("");
+                    }}
+                  />
+                  同时参考构图
+                </label>
+              </div>
             )}
             <label className="crField">
               主参考素材
@@ -414,7 +454,12 @@ export function DirectorSetup({
             {pool.picks.length ? (
               <>
                 <small>
-                  按适用范围、品牌要求与确认次数筛选。取消勾选仅影响这次任务。
+                  {selectionSummary(picks)} · 取消勾选仅影响这次任务。
+                  {pool.total > pool.picks.length
+                    ? "另有 " +
+                      (pool.total - pool.picks.length) +
+                      " 条超出容量，未发送。"
+                    : ""}
                 </small>
                 <div className="crScroll">
                   {pool.picks.map((t) => (
@@ -515,23 +560,34 @@ export function DirectorSetup({
           </div>
         </div>
         <small>
-          策划会向 OpenAI 发送需求、上市资料、最近 8
-          条对话及勾选的文字和图像。最多附 2
-          张历史样图，仅用于策划和复核。出图前可再改指令。
+          审美样图与历史定稿合计最多 2 张，仅用于策划和复核。出图前可再改指令。
         </small>
       </div>
     </Modal>
   );
 }
-export function Proof({ value, reply, cancel }) {
+export function Proof({
+  value,
+  reply,
+  cancel,
+  discard,
+  save,
+  saveState,
+  online,
+}) {
   const { mode, plan, choices, ratio, quality, task, preview, hasSource } =
     value;
-  const [prompt, write] = useState(value.prompt),
-    [headline, head] = useState(plan.headline || ""),
-    [sub, tagline] = useState(plan.sub || ""),
+  const [sure, confirm] = useState(false);
+  const [prompt, write] = useState(value.edited?.prompt ?? value.prompt),
+    [headline, head] = useState(value.edited?.headline ?? plan.headline ?? ""),
+    [sub, tagline] = useState(value.edited?.sub ?? plan.sub ?? ""),
     [ink, color] = useState(
-      /^#[0-9a-f]{6}$/i.test(plan.ink) ? plan.ink : "#164c35",
+      value.edited?.ink ??
+        (/^#[0-9a-f]{6}$/i.test(plan.ink) ? plan.ink : "#164c35"),
     );
+  React.useLayoutEffect(() => {
+    save({ prompt, headline, sub, ink });
+  }, [prompt, headline, sub, ink]);
   const dir = mode === "director";
   const issue =
     !prompt.trim() ||
@@ -560,11 +616,11 @@ export function Proof({ value, reply, cancel }) {
           </div>
           <span className="grow" />
           <button className="soft" onClick={cancel}>
-            取消出图
+            稍后继续
           </button>
           <button
             className="primary"
-            disabled={issue || !!block}
+            disabled={!online || issue || !!block}
             onClick={() => reply({ prompt, headline, sub, ink })}
           >
             {dir ? "生成并复核" : "确认生成"}
@@ -575,6 +631,35 @@ export function Proof({ value, reply, cancel }) {
     >
       <div className="cr crStack">
         {dir && <CrSteps step={1} />}
+        <div className="draftInfo">
+          <span role="status">
+            {saveState}
+            {value.edited ? " · 已恢复，不重复策划" : ""}
+          </span>
+          <button className="crLink" onClick={() => confirm(!sure)}>
+            {sure ? "保留" : "丢弃草稿"}
+          </button>
+          {sure && (
+            <button className="dangerText" onClick={discard}>
+              确认丢弃
+            </button>
+          )}
+        </div>
+        {!online && (
+          <div className="crError">
+            当前离线，可以继续改稿。点「稍后继续」，从草稿列表连接模型后再出图。
+          </div>
+        )}
+        {value.retry && (
+          <div className="crError">
+            之前已提交过出图请求，可能已扣费。再次确认会发起新的请求，预算包含此前的预估开销。
+          </div>
+        )}
+        {value.stale && (
+          <div className="crError" role="alert">
+            原参考已变更，后续复核不再附带失效的偏好或历史样图。请检查提示词和参考内容再确认。
+          </div>
+        )}
         <div className={dir ? "crGrid crProof" : "crStack"}>
           {dir && (
             <div className="crStack crTint">
@@ -665,7 +750,8 @@ export function Proof({ value, reply, cancel }) {
               </small>
             )}
             <small>
-              出图指令随工程保存。{dir ? "生成后将自动复核成稿和缩略图。" : ""}
+              出图成功后指令随工程保存。
+              {dir ? "生成后将自动复核成稿和缩略图。" : ""}
               已发出的模型请求会计入使用记录。
             </small>
             {(issue || block) && (
@@ -780,6 +866,9 @@ export function Report({ record, doc, close, taste, reuse, focus }) {
             {record.memoryCount || 0} 条参考
           </small>
         </div>
+        {record.memoryCount > 0 && (
+          <References project={doc.id} token={record.referenceId} />
+        )}
         {record.failure && <div className="crError">{record.failure}</div>}
         <div className={record.passes ? "crGrid crProof" : "crStack"}>
           {record.passes && (

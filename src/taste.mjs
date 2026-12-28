@@ -171,17 +171,27 @@ export function shortlist(mem, id, context, includeTaste = true) {
                 : "跨项目偏好",
     });
   }
-  for (const [i, n] of (mem?.notes || []).entries()) {
+  const noteIds = new Map();
+  for (const n of mem?.notes || []) {
     if (
       !n ||
+      !applies(n, id, context) ||
       !clean(n.text) ||
       !clean(n.kind) ||
       (!includeTaste && !isRule(n.kind))
     )
       continue;
+    const key = n.id || n.date || 0;
+    const nth = noteIds.get(key) || 0;
+    noteIds.set(key, nth + 1);
     const t = {
-      id: "note-" + i,
-      scope: "global",
+      id: "note-" + key + "-" + nth,
+      scope:
+        n.scope === "project" || n.scope === "keyword" ? n.scope : "global",
+      projectId: n.projectId,
+      projectName: clean(n.projectName, 50),
+      topic: clean(n.topic, 40),
+      source: clean(n.source, 80),
       kind: n.kind === "否决" ? "避免" : clean(n.kind, 10),
       text: clean(n.text, 800),
       match: [],
@@ -205,9 +215,13 @@ export function shortlist(mem, id, context, includeTaste = true) {
   let length = 0;
   for (const t of ranked) {
     const line = lineFor(t);
-    if (length + line.length > 3300 || picks.length >= 16) continue;
+    if (
+      length + line.length + (picks.length ? 1 : 0) > 3300 ||
+      picks.length >= 16
+    )
+      continue;
     picks.push(t);
-    length += line.length + 1;
+    length += line.length + (picks.length > 1 ? 1 : 0);
   }
   return { picks, total: ranked.length };
 }
@@ -228,6 +242,33 @@ export function lineFor(t) {
   );
 }
 export const memoryText = (list) => list.map(lineFor).join("\n");
+export function selectionSummary(picks) {
+  const rules = picks.filter((t) => isRule(t.kind)).length,
+    notes = picks.filter((t) => !isRule(t.kind) && t.why === "品牌记忆").length;
+  return [
+    "林里要求 " + rules,
+    "个人偏好 " + (picks.length - rules - notes),
+    notes ? "品牌记录 " + notes : "",
+  ]
+    .filter(Boolean)
+    .join(" · ");
+}
+// Capture the exact wording, scope and reason at send time. Never include a thumbnail.
+export function snapshot(picks) {
+  return picks.map((t) => ({
+    line: lineFor(t),
+    origin: t.why === "品牌记忆" ? "品牌记忆" : "审美档案",
+    scope: scopeLabel(t),
+    reason: t.why,
+    source: t.source || "",
+    version: t.date || 0,
+    checked: false,
+  }));
+}
+export function reviewSnapshot(items, picks) {
+  const included = new Set(picks.map(lineFor));
+  return items.map((t) => ({ ...t, inReview: included.has(t.line) }));
+}
 export function signalsFor(mem, id, text) {
   return shortlist(mem, id, text).picks.map((t) => ({
     kind: t.kind === "避免" ? "否决" : t.kind,

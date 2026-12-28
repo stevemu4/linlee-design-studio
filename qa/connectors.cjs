@@ -70,7 +70,7 @@ const base = require("url").pathToFileURL(path.resolve("dist/index.html")).href;
     await p.getByLabel("提案与评审").selectOption({ label: "gpt-6.2-sol" });
     await p.getByLabel("请求次数上限").fill("3");
     await go("director");
-    await btn("AI 生成五案");
+    await btn("AI 写五套提案");
     await ok("A　提案1");
     await go("review");
     await btn("AI 评审所选稿");

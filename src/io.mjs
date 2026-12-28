@@ -56,7 +56,10 @@ export async function exportFile(doc, boards, type, scale) {
   if (type === "project")
     return save(
       name + ".linlee",
-      new Blob([JSON.stringify(doc)], { type: "application/json" }),
+      new Blob(
+        [JSON.stringify(doc, (k, v) => (k === "referenceId" ? undefined : v))],
+        { type: "application/json" },
+      ),
     );
   let results = [],
     zip = boards.length > 1 ? new JSZip() : null;
@@ -203,6 +206,28 @@ export async function request(mode, key, value) {
           ? store.delete(key)
           : store.put(value, key);
     tx.oncomplete = () => resolve(r.result);
+    tx.onerror = tx.onabort = () => reject(tx.error);
+  });
+}
+// Private records use separate keys. Only project objects reach exportFile.
+export async function removeLocal(keys) {
+  const conn = await db();
+  return new Promise((resolve, reject) => {
+    const tx = conn.transaction("projects", "readwrite");
+    const store = tx.objectStore("projects");
+    for (const key of keys) store.delete(key);
+    tx.oncomplete = () => resolve();
+    tx.onerror = tx.onabort = () => reject(tx.error);
+  });
+}
+export async function localGroup(prefix) {
+  const conn = await db();
+  return new Promise((resolve, reject) => {
+    const tx = conn.transaction("projects", "readonly");
+    const result = tx
+      .objectStore("projects")
+      .getAll(IDBKeyRange.bound(prefix, prefix + "\uffff"));
+    tx.oncomplete = () => resolve(result.result.sort((a, b) => b.at - a.at));
     tx.onerror = tx.onabort = () => reject(tx.error);
   });
 }
@@ -363,6 +388,7 @@ export async function loadProject(file) {
       fail();
     const r = m.record;
     if (!r) continue;
+    delete r.referenceId;
     if (
       !["director", "auto", "draw", "ink"].includes(r.mode) ||
       !txt(r.prompt) ||

@@ -19,7 +19,7 @@
   box-shadow:
     0 12px 65px #0e2b1d21,
     0 1px 5px #05120b16;
-  background: white;
+  background: var(--sheet);
   overflow: hidden;
 }
 .mhead,
@@ -130,9 +130,9 @@
 .chosen,
 .modes button.chosen,
 .sizes button.chosen {
-  color: #00833e;
-  border-color: #82cda2;
-  background: #effaf3;
+  color: var(--green);
+  border-color: var(--green);
+  background: var(--mint);
 }
 .custom {
   margin: 18px 0 8px;
@@ -192,7 +192,7 @@
   font-size: 13px;
 }
 .exportrow:hover {
-  background: #f6f7f6;
+  background: var(--faint);
 }
 .exportrow canvas {
   width: 55px;
@@ -239,7 +239,7 @@
   overflow: auto;
 }
 .assetTabs button {
-  color: #66726a;
+  color: var(--muted);
   font-size: 13px;
   padding: 7px 9px;
 }
@@ -271,7 +271,7 @@
   aspect-ratio: 1.19;
   position: relative;
   overflow: hidden;
-  background: #eff2ed;
+  background: var(--faint);
   border-radius: 9px;
 }
 .tile img {
@@ -284,13 +284,13 @@
 }
 .tile.logoTile {
   padding: 16px;
-  background: #009b3a;
+  background: var(--action);
 }
 .tile b {
   position: absolute;
   right: 9px;
   bottom: 9px;
-  background: #fff;
+  background: var(--sheet);
   border-radius: 50%;
   display: grid;
   place-items: center;
@@ -351,7 +351,7 @@
 .help {
   font-size: 13px;
   line-height: 1.65;
-  color: #47534d;
+  color: var(--muted);
 }
 .help h4 {
   font-size: 14px;
@@ -368,11 +368,11 @@
   bottom: 42px;
   left: 50%;
   transform: translateX(-50%);
-  background: #14271d;
+  background: var(--action);
   box-shadow: 0 3px 22px #0c302122;
   border-radius: 12px;
   padding: 12px 19px;
-  color: white;
+  color: #fff;
   font-size: 13px;
   letter-spacing: 0.25px;
   pointer-events: none;
@@ -416,7 +416,7 @@
 .slider span {
   font-size: 12px;
   min-width: 60px;
-  color: #444d46;
+  color: var(--muted);
 }
 .slider input {
   flex: 1;
@@ -426,7 +426,7 @@
 .slider small {
   text-align: right;
   width: 48px;
-  color: #49534c;
+  color: var(--muted);
   font-variant-numeric: tabular-nums;
 }
 .editText {
@@ -482,7 +482,7 @@
   gap: 11px;
 }
 .layer:not(.chosen):hover {
-  background: #f3f5f4;
+  background: var(--faint);
 }
 .layer button.grow:hover {
   background: none;
@@ -494,10 +494,10 @@
 }
 .layer .icon {
   width: 27px;
-  color: #839086;
+  color: var(--muted);
 }
 .layer .icon:hover {
-  color: #25342a;
+  color: var(--green);
 }
 @media (min-height: 985px) {
   .chatfoot {

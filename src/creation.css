@@ -6,10 +6,10 @@
   gap: 12px;
   flex-wrap: wrap;
   padding: 15px 19px;
-  border: 1px solid #d5e6d6;
+  border: 1px solid var(--line);
   border-radius: 15px;
   background: linear-gradient(108deg, #ebf7ed 20%, #f6faea);
-  color: #154e33;
+  color: var(--green);
 }
 .newBrief b,
 .crIntro strong {
@@ -24,7 +24,7 @@
   display: flex;
   align-items: center;
   gap: 6px;
-  color: #287949;
+  color: var(--green);
 }
 .crIntro > div:first-child {
   margin-right: auto;
@@ -49,7 +49,7 @@
 .crStrip {
   font-size: 12px;
   gap: 3px;
-  color: #526357;
+  color: var(--green);
   margin-bottom: 6px;
 }
 .crStrip button,
@@ -58,16 +58,16 @@
   gap: 5px;
 }
 .crStrip button:first-child {
-  color: #217248;
+  color: var(--green);
 }
 .crStrip small {
   font-size: 11px;
-  color: #78857b;
+  color: var(--muted);
 }
 .crRecord {
   font-size: 12px;
-  background: #edf6ee;
-  color: #20663c;
+  background: var(--mint);
+  color: var(--green);
   padding: 10px 12px;
   width: 100%;
   margin-top: 11px;
@@ -76,7 +76,7 @@
 .crRecord:hover,
 .crReact button:hover,
 .crStrip button:hover {
-  background: #e6f4ea;
+  background: var(--mint);
 }
 .crRecord + .results {
   margin-top: 7px;
@@ -84,8 +84,8 @@
 .crReact {
   justify-content: flex-end;
   font-size: 12px;
-  color: #306346;
-  border-top: 1px solid #eef0ef;
+  color: var(--green);
+  border-top: 1px solid var(--line);
   padding-top: 5px;
 }
 .modePop,
@@ -99,22 +99,22 @@
   gap: 10px;
 }
 .modePop button > svg {
-  color: #318451;
+  color: var(--green);
 }
 .modePop .activeMode {
-  background: #edf6ef;
-  color: #135a31;
+  background: var(--mint);
+  color: var(--green);
 }
 .modePop small {
   display: block;
   white-space: normal;
   line-height: 1.55;
   font-weight: 400;
-  color: #768079;
+  color: var(--muted);
 }
 .modePop .minorMode {
   margin-top: 4px;
-  border-top: 1px solid #eef1ee;
+  border-top: 1px solid var(--line);
 }
 .settingsPop p {
   font-size: 12px;
@@ -123,7 +123,7 @@
 }
 .crLink {
   font-size: 12px;
-  color: #08773c;
+  color: var(--green);
   display: inline-flex;
   gap: 3px;
   padding: 3px;
@@ -137,7 +137,7 @@
 .crBudget input {
   width: 86px;
   padding: 6px 8px;
-  background: white;
+  background: var(--sheet);
 }
 .cr input[type="checkbox"],
 .crPrefs input[type="checkbox"] {
@@ -151,13 +151,13 @@
   font-size: 13px;
   line-height: 1.6;
   overflow-wrap: anywhere;
-  --hint: #647468;
+  --hint: var(--muted);
 }
 .cr h2 {
   font-size: 22px;
   line-height: 1.32;
   margin: 0;
-  color: #145732;
+  color: var(--green);
   letter-spacing: -0.3px;
 }
 .cr b {
@@ -168,13 +168,13 @@
   display: block;
   font-size: 12px;
   line-height: 1.6;
-  color: var(--hint, #647468);
+  color: var(--hint, var(--muted));
   font-weight: 400;
 }
 .cr p {
   margin: 4px 0 0;
   white-space: pre-wrap;
-  color: #49584f;
+  color: var(--ink);
   font-size: 13px;
   line-height: 1.7;
   user-select: text;
@@ -199,16 +199,16 @@
   grid-template-columns: minmax(0, 0.85fr) minmax(0, 1.15fr);
 }
 .crTint {
-  background: #f4f8f3;
-  border: 1px solid #e7eee6;
+  background: var(--faint);
+  border: 1px solid var(--line);
   padding: 16px;
   border-radius: 15px;
 }
 .crSteps {
-  border-bottom: 1px solid #edf1ed;
+  border-bottom: 1px solid var(--line);
   padding: 0 0 14px;
   gap: 12px;
-  color: #768279;
+  color: var(--muted);
   font-size: 12px;
 }
 .crSteps i {
@@ -220,26 +220,26 @@
   font:
     600 12px -apple-system,
     sans-serif;
-  background: #f1f3f1;
+  background: var(--faint);
 }
 .crSteps div:not(:last-child)::after {
   content: "";
   height: 1px;
   width: 24px;
   margin-left: 4px;
-  background: #d9e3da;
+  background: var(--mint);
 }
 .crSteps .current {
-  color: #006e33;
+  color: var(--green);
   font-weight: 600;
 }
 .crSteps .current i,
 .crSteps .done i {
-  background: #138543;
-  color: white;
+  background: var(--action);
+  color: #fff;
 }
 .crSteps .done i {
-  background: #e6f4e8;
+  background: var(--mint);
   color: var(--green);
 }
 .crField {
@@ -292,7 +292,7 @@
   margin-top: 2px;
 }
 .crSource {
-  background: #fafbf9;
+  background: var(--faint);
   padding: 9px 11px;
   border: 1px solid var(--line);
   border-radius: 11px;
@@ -304,7 +304,7 @@
   width: 43px;
   height: 43px;
   object-fit: contain;
-  background: #fff;
+  background: var(--sheet);
   border-radius: 6px;
   flex: none;
 }
@@ -319,26 +319,26 @@
   align-items: flex-start;
   gap: 8px;
   padding: 11px 1px;
-  border-top: 1px solid #deeadf;
+  border-top: 1px solid var(--line);
 }
 .crVisual {
   display: flex;
   flex-direction: column;
   gap: 2px;
   padding: 4px 6px;
-  color: #476957;
+  color: var(--green);
   font-size: 11px;
-  border: 1px solid #dae7dc;
-  background: white;
+  border: 1px solid var(--line);
+  background: var(--sheet);
 }
 .crVisual[aria-pressed="true"] {
   border-color: var(--green);
   color: var(--green);
-  background: #e2f4e5;
+  background: var(--mint);
 }
 .crBudget {
   padding-top: 12px;
-  border-top: 1px solid #dfe9df;
+  border-top: 1px solid var(--line);
 }
 .crBudget label {
   justify-content: space-between;
@@ -352,8 +352,8 @@
 }
 .crError,
 .crFix {
-  background: #fff7e6;
-  color: #815221;
+  background: var(--faint);
+  color: var(--warn);
   font-size: 13px;
   padding: 11px 13px;
   border-radius: 10px;
@@ -361,8 +361,8 @@
 }
 .crError {
   margin-top: 8px;
-  background: #fff4ec;
-  color: #9b4216;
+  background: var(--faint);
+  color: var(--error);
 }
 .crDetail {
   padding: 10px 12px;
@@ -371,7 +371,7 @@
 }
 .crDetail summary {
   cursor: pointer;
-  color: #196a3c;
+  color: var(--green);
   font-weight: 550;
 }
 .crDetail textarea {
@@ -392,7 +392,7 @@
   color: var(--hint);
 }
 .crEmpty svg {
-  color: #228450;
+  color: var(--green);
 }
 .crReview {
   display: grid;
@@ -401,7 +401,7 @@
   line-height: 1.55;
 }
 .crReview span {
-  color: #42554a;
+  color: var(--green);
   user-select: text;
   -webkit-user-select: text;
 }
@@ -409,7 +409,7 @@
   position: relative;
   overflow: hidden;
   border-radius: 14px;
-  background: #f2f4ef;
+  background: var(--faint);
   padding: 4px;
 }
 .crBoard canvas {
@@ -422,7 +422,7 @@
   position: absolute;
   right: 9px;
   bottom: 9px;
-  color: white;
+  color: #fff;
   background: #19331fbe;
   border-radius: 7px;
   padding: 4px 8px;
@@ -436,7 +436,7 @@
 }
 .crGroup {
   padding: 3px;
-  background: #f2f5f2;
+  background: var(--faint);
   border-radius: 10px;
   align-self: start;
   max-width: 100%;
@@ -445,11 +445,11 @@
 .crGroup button {
   padding: 6px 12px;
   font-size: 13px;
-  color: #58665c;
+  color: var(--green);
 }
 .crGroup button[aria-pressed="true"] {
-  background: white;
-  color: #106936;
+  background: var(--sheet);
+  color: var(--green);
   box-shadow: 0 1px 5px #05291112;
   font-weight: 600;
 }
@@ -462,15 +462,15 @@
   padding: 4px 9px;
   border-radius: 14px;
   font-size: 12px;
-  color: #466151;
-  border: 1px solid #dfe8df;
+  color: var(--green);
+  border: 1px solid var(--line);
   white-space: normal;
 }
 .crPills button[aria-pressed="true"],
 .crPills > span {
-  background: #e6f6ea;
-  color: #186d38;
-  border-color: #c8e8d0;
+  background: var(--mint);
+  color: var(--green);
+  border-color: var(--line);
 }
 .tasteEdit {
   display: flex;
@@ -491,7 +491,7 @@
   margin-bottom: 8px;
   max-height: 306px;
   object-fit: contain;
-  background: #f2f6f1;
+  background: var(--faint);
 }
 .tastePicture label {
   display: flex;
@@ -507,7 +507,7 @@
   width: 64px;
   height: 64px;
   object-fit: contain;
-  background: #fafbf9;
+  background: var(--faint);
   border-radius: 8px;
 }
 .tasteRow .grow {
@@ -518,14 +518,14 @@
   margin: 3px 0;
 }
 .tasteRow.muted strong {
-  color: #819187;
+  color: var(--green);
 }
 .tasteRow .crRow {
   gap: 1px;
 }
 .crRed {
   padding: 6px 8px;
-  color: #af392c;
+  color: var(--error);
 }
 @media (max-height: 760px) {
   .crStack {
@@ -624,8 +624,8 @@
 .crExample {
   padding: 10px 14px;
   border-radius: 10px;
-  background: #edf6ed;
-  color: #1c603e;
+  background: var(--mint);
+  color: var(--green);
   line-height: 1.55;
   font-size: 12px;
 }

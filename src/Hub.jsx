@@ -20,6 +20,7 @@ import {
   X,
   LoaderCircle,
 } from "lucide-react";
+import { cycleFocus } from "./components.jsx";
 import { H, useH } from "./ui.jsx";
 import { brief, saveBrief } from "./workflow.mjs";
 import { getProject, request, native, isKey } from "./io.mjs";
@@ -156,6 +157,7 @@ export function Hub({
   tab,
   setTab,
   studioBrief,
+  session,
   profile,
 }) {
   const [id, choose] = useState(source?.id || doc.boards[0]?.id),
@@ -163,6 +165,21 @@ export function Hub({
     [busy, wait] = useState(""),
     scroller = useRef(),
     running = useRef(false);
+  React.useLayoutEffect(() => {
+    const root = scroller.current.closest(".hub");
+    if (busy) root.querySelector(".hbusy button")?.focus();
+    else if (!root.contains(document.activeElement))
+      root.querySelector("[aria-current]")?.focus({ preventScroll: true });
+  }, [!!busy, tab]);
+  React.useLayoutEffect(() => {
+    if (tab === "director" && session.restore) {
+      scroller.current.scrollTop = session.top || 0;
+      scroller.current
+        .querySelector(".proceed")
+        ?.focus({ preventScroll: true });
+      session.restore = false;
+    }
+  }, [tab]);
   const b = doc.boards.find((a) => a.id === id) || doc.boards[0],
     lab = doc.lab || {},
     info = brief(doc);
@@ -179,6 +196,7 @@ export function Hub({
     commit((d) => ({ ...d, assets: { ...d.assets, [a.id]: a } }));
   const open = (k, board) => {
     if (board) choose(board.id);
+    if (k !== "director") session.view = null;
     setTab(k);
     if (scroller.current) scroller.current.scrollTop = 0;
   };
@@ -235,6 +253,7 @@ export function Hub({
   const ctx = {
     doc,
     studioBrief,
+    session,
     profile,
     lab,
     commit,
@@ -257,8 +276,14 @@ export function Hub({
   };
   return (
     <H.Provider value={ctx}>
-      <div className="hub" role="dialog" aria-label="林里创意中心">
-        <div className="hubNav">
+      <div
+        className="hub"
+        onKeyDown={cycleFocus}
+        data-tab={tab}
+        role="region"
+        aria-label="林里创意中心"
+      >
+        <div className="hubNav" inert={!!busy}>
           <div className="hlogo" role="img" aria-label="LINLEE Design Studio">
             <i />
             <span>Design Studio</span>
@@ -277,6 +302,7 @@ export function Hub({
                 )}
                 <button
                   data-page={k}
+                  aria-current={tab === k ? "page" : undefined}
                   className={tab === k ? "active" : ""}
                   onClick={() => open(k)}
                 >
@@ -291,7 +317,7 @@ export function Hub({
             返回画布<span>{doc.boards.length}</span>
           </button>
         </div>
-        <div className="hmain">
+        <div className="hmain" inert={!!busy}>
           <div className="htop">
             <button
               className="crumb quiet"
@@ -311,17 +337,19 @@ export function Hub({
           </div>
           <div className="hscroll" ref={scroller}>
             <div className="hbody">
-              <div className="htitle">
-                <div>
-                  <h1>{name}</h1>
-                  <p>{desc}</p>
+              {tab !== "director" && (
+                <div className="htitle">
+                  <div>
+                    <h1>{name}</h1>
+                    <p>{desc}</p>
+                  </div>
+                  {need && b && (
+                    <button onClick={() => goto(b)}>
+                      编辑当前画板 <ArrowLeft size={15} />
+                    </button>
+                  )}
                 </div>
-                {need && b && (
-                  <button onClick={() => goto(b)}>
-                    编辑当前画板 <ArrowLeft size={15} />
-                  </button>
-                )}
-              </div>
+              )}
               {need && !b ? (
                 <div className="pane">
                   <p>先在创意总监中选一个方案，或回到画布导入你的设计。</p>

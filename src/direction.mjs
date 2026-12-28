@@ -140,6 +140,7 @@ async function refSet({ doc, board, reference, choices }) {
   const labels = [],
     imgs = [];
   let source;
+  if (choices.composition && choices.useSource) board = choices.composition;
   if (choices.librarySource) reference = choices.librarySource;
   if (choices.useSource && (reference || board)) {
     source = reference
@@ -172,9 +173,10 @@ export async function direct(values) {
   const { picks, autoFix, typeset } = choices;
   if (doc.boards.length + (autoFix ? 2 : 1) > 350)
     throw Error("当前工程画板接近 350 张上限，请拆分项目。");
-  checkBudget(task, ...planCounts("director", autoFix));
+  const restored = values.restored;
+  if (!restored) checkBudget(task, ...planCounts("director", autoFix));
   progress("1 / 3　整理品牌记忆与创意方案…");
-  const { labels, imgs, source } = await refSet(values);
+  const { labels, imgs, source } = restored?.resume ?? (await refSet(values));
   const initial = {
     本次需求: text,
     项目资料: projectContext(doc),
@@ -187,25 +189,31 @@ export async function direct(values) {
       : "不另加文字图层",
   };
   assertActive(signal);
-  const plan = verifiedPlan(
-    await native(
-      "direction",
-      { text: JSON.stringify(initial), images: imgs },
-      task,
-    ),
-  );
+  const plan =
+    restored?.plan ??
+    verifiedPlan(
+      await native(
+        "direction",
+        { text: JSON.stringify(initial), images: imgs },
+        task,
+      ),
+    );
   assertActive(signal);
-  const approved = await proof({
-    mode: "director",
-    plan,
-    prompt: plan.prompt,
-    choices,
-    ratio,
-    quality,
-    task,
-    preview: imgs[0],
-    hasSource: !!source,
-  });
+  if (!restored) await values.recordUse?.(picks, plan.concept);
+  const approved = await proof(
+    restored ?? {
+      resume: { text, labels, imgs, source, project: initial.项目资料 },
+      mode: "director",
+      plan,
+      prompt: plan.prompt,
+      choices,
+      ratio,
+      quality,
+      task,
+      preview: imgs[0],
+      hasSource: !!source,
+    },
+  );
   assertActive(signal);
   const finalPlan = {
     ...plan,
@@ -256,7 +264,7 @@ export async function direct(values) {
       const thumb = await preview(full, 220);
       const review = {
         设计需求: text,
-        产品资料: initial.项目资料,
+        产品资料: restored?.resume.project ?? initial.项目资料,
         审美约束: initial.品牌与审美,
         设计意图: plan.strategy,
         应用指令: next,

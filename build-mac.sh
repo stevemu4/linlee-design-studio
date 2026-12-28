@@ -7,13 +7,13 @@ app="dist/$executable.app"
 opts=(-O)
 if [[ "${1:-}" = test ]]; then
   app="dist/$executable-Test.app"
-  opts=(-D STUDIO_TEST)
+  opts=(-D STUDIO_TEST qa/StudioUI.swift)
 fi
 mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources"
 cp dist/index.html "$app/Contents/Resources/index.html"
 cp Mac/Info.plist "$app/Contents/"
 if [[ "${1:-}" = test ]];then
- sed -i '' 's/studio.linlee.design.second/studio.linlee.design.qa21/' "$app/Contents/Info.plist"
+ sed -i '' 's/studio.linlee.design.second/studio.linlee.design.qa22/' "$app/Contents/Info.plist"
 fi
 if [[ ! -f Mac/AppIcon.icns ]];then
   echo "请先按 README 生成应用图标"; exit 1
