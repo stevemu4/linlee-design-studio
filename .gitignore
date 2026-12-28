@@ -1,0 +1,38 @@
+# Dependencies, builds and local test output
+node_modules/
+dist/
+qa/run/
+coverage/
+*.app/
+*.dmg
+*.zip
+*.log
+.DS_Store
+
+# Local project exports, personal preferences and working material
+*.linlee
+*.psd
+exports/
+outputs/
+private/
+.local/
+
+# Credentials and machine-specific settings
+.env
+.env.*
+!.env.example
+*.pem
+*.p12
+*.p8
+*.key
+*.mobileprovision
+.npmrc
+
+# App-generated brand backups and review data
+LINLEE*品牌记忆*.json
+LINLEE-*-反馈*.json
+*-审稿*.html
+工作坊-*.json
+上市复盘*.json
+飞书跟进任务*.json
+模型调用记录*.json

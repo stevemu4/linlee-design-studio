@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024">
+<defs><linearGradient id="green" x2="0.15" y2="1"><stop stop-color="#00b65a"/><stop offset="1" stop-color="#00783c"/></linearGradient><linearGradient id="lime" x2="0" y2="1"><stop stop-color="#fcf692"/><stop offset="1" stop-color="#ffce1d"/></linearGradient></defs>
+<rect x="78" y="88" width="868" height="868" rx="204" fill="#153c1d" opacity=".12"/>
+<rect x="78" y="78" width="868" height="868" rx="204" fill="url(#green)"/>
+<path fill="url(#lime)" d="M288 718C215 648 235 486 371 363C475 267 624 275 683 343C732 410 752 529 625 671C520 784 364 795 288 718Z"/>
+<path fill="#94ef75" d="M608 269Q691 155 835 216Q756 341 608 269"/>
+<path fill="#008843" d="M456 375Q470 372 477 398Q510 495 602 516Q632 528 602 542Q507 566 478 657Q460 688 446 657Q410 564 326 543Q293 531 326 516Q415 487 443 397Q446 378 456 375"/>
+<path fill="#fffde7" d="M736 591Q740 573 747 591Q765 658 821 670Q845 679 823 688Q759 705 748 765Q739 791 731 765Q712 702 658 688Q633 679 658 670Q716 651 736 591"/>
+</svg>
